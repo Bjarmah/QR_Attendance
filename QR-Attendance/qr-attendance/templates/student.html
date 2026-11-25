@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Sign in to class{% endblock %}
+{% block body %}
+<main class="wrap" id="app" data-sid="{{ s.id }}" data-token="{{ token }}" data-name="{{ student_name }}">
+  <p class="muted">{{ s.course }}</p>
+
+  <section id="view-work" class="status" aria-live="polite">
+    <div class="mark spin" aria-hidden="true">&#9696;</div>
+    <h1 id="work-title">Checking your location&hellip;</h1>
+    <p class="muted" id="work-note">If your browser asks, tap <b>Allow</b> so we can confirm you are near the class.</p>
+  </section>
+
+  <section id="view-result" class="status" hidden aria-live="polite">
+    <div class="mark" id="result-mark" aria-hidden="true"></div>
+    <h1 id="result-title"></h1>
+    <p id="result-text"></p>
+    <div class="row" id="result-actions" style="justify-content:center"></div>
+  </section>
+
+  <section id="view-auth" hidden>
+    <h1>Who are you?</h1>
+    <p class="muted">You only do this once on this phone. After that, scanning is all it takes.</p>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-register" aria-selected="true">First time here</button>
+      <button type="button" role="tab" id="tab-login" aria-selected="false">I already registered</button>
+    </div>
+    <form id="auth-form" class="card" autocomplete="on">
+      <label for="index_no">Index number</label>
+      <input id="index_no" name="username" autocomplete="username" autocapitalize="characters" required>
+      <label for="pin">6-digit PIN</label>
+      <input id="pin" name="password" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required>
+      <div id="confirm-box">
+        <label for="pin2">Repeat the PIN</label>
+        <input id="pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+        <p class="muted" style="margin-top:.4rem">Choose a PIN you will remember and do not share it. Anyone with your PIN can sign in as you.</p>
+      </div>
+      <div id="auth-error" class="msg bad" role="alert" hidden></div>
+      <p></p><button type="submit" id="auth-submit">Register and sign in</button>
+    </form>
+  </section>
+</main>
+<script src="{{ url_for('static', filename='student.js') }}"></script>
+{% endblock %}

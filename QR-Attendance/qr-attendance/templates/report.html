@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Pattern report{% endblock %}
+{% block body %}
+<main class="wrap wide">
+  <div class="row" style="justify-content:space-between">
+    <h1>Semester pattern report</h1><a href="{{ url_for('dashboard') }}">Dashboard</a>
+  </div>
+  <p>Pairs of students who keep showing up as if they were one person. One match can be a coincidence (identical phones, shared mobile network). Repeated matches are worth a conversation. Showing pairs seen in at least {{ n }} classes.</p>
+  <form method="get" class="row"><label for="min" style="margin:0">Minimum classes</label>
+    <input id="min" name="min" type="number" min="2" value="{{ n }}" style="max-width:6rem"><button type="submit" class="secondary small">Update</button></form>
+
+  {% macro pairs(title, rows, note) %}
+  <section class="card">
+    <h2>{{ title }}</h2><p class="muted">{{ note }}</p>
+    {% if not rows %}<p>No pairs found.</p>{% else %}
+    <div class="scroll"><table>
+      <thead><tr><th>Student A</th><th>Student B</th><th>Classes</th></tr></thead>
+      <tbody>{% for p in rows %}
+        <tr><td>{{ r.names.get(p.a_idx, '') }}<br><span class="muted">{{ p.a_idx }}</span></td>
+            <td>{{ r.names.get(p.b_idx, '') }}<br><span class="muted">{{ p.b_idx }}</span></td><td>{{ p.n }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>{% endif %}
+  </section>
+  {% endmacro %}
+
+  {{ pairs("Same browser ID", r.same_dev, "One phone signing in for two accounts.") }}
+  {{ pairs("Same fingerprint", r.same_fp, "Same device details and network address in the same class.") }}
+  {{ pairs("Signed in seconds apart", r.quick, "Two sign-ins within 10 seconds of each other, repeatedly.") }}
+</main>
+{% endblock %}

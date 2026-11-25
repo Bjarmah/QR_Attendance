@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block body %}
+<main class="wrap">
+  <h1>Class attendance</h1>
+  <p>Scan the QR code your lecturer is showing with your phone's camera. It opens a page that marks you present.</p>
+  <p>Can't scan it? <a href="{{ url_for('join_by_code') }}">Enter the 6-digit code instead</a>.</p>
+  <p class="muted"><a href="{{ url_for('lecturer_login') }}">Lecturer sign-in</a></p>
+</main>
+{% endblock %}
