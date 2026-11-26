@@ -272,23 +272,35 @@ def register_student_routes(app):
                                                  "Use \"I already registered\" and enter your PIN."), 409
             if pin != str(data.get("pin_confirm", "")).strip():
                 return jsonify(ok=False, message="The two PINs do not match."), 400
-            db.execute("UPDATE students SET pin_hash = ?, registered_at = ?, failed_attempts = 0 "
-                       "WHERE index_no = ?",
-                       (generate_password_hash(pin, method=PIN_HASH_METHOD), now, index_no))
+            cur = db.execute(
+                "UPDATE students SET pin_hash = ?, registered_at = ?, failed_attempts = 0 "
+                "WHERE index_no = ? AND pin_hash IS NULL",
+                (generate_password_hash(pin, method=PIN_HASH_METHOD), now, index_no))
+            if cur.rowcount == 0:
+                return jsonify(ok=False, message="This index number is already registered. "
+                                                 "Use \"I already registered\" and enter your PIN."), 409
             kind = "register"
         elif mode == "login":
             if not student["pin_hash"]:
                 return jsonify(ok=False, message="This index number is not registered yet. "
                                                  "Use \"First time here\"."), 409
+            # Reserve an attempt in one atomic statement BEFORE checking the PIN, so parallel
+            # guesses can never get more than MAX_PIN_TRIES checks between them.
+            reserved = db.execute(
+                "UPDATE students SET failed_attempts = failed_attempts + 1 "
+                "WHERE index_no = ? AND locked_until <= ? AND failed_attempts < ?",
+                (index_no, now, app.config["MAX_PIN_TRIES"]))
+            if reserved.rowcount == 0:
+                return jsonify(ok=False, message="Too many wrong PINs. "
+                               "This index number is locked for 10 minutes."), 429
             if not check_password_hash(student["pin_hash"], pin):
-                fails = student["failed_attempts"] + 1
+                fails = db.execute("SELECT failed_attempts FROM students WHERE index_no = ?",
+                                   (index_no,)).fetchone()["failed_attempts"]
                 if fails >= app.config["MAX_PIN_TRIES"]:
                     db.execute("UPDATE students SET failed_attempts = 0, locked_until = ? "
                                "WHERE index_no = ?", (now + app.config["LOCK_SECONDS"], index_no))
                     return jsonify(ok=False, message="Too many wrong PINs. "
                                    "This index number is locked for 10 minutes."), 429
-                db.execute("UPDATE students SET failed_attempts = ? WHERE index_no = ?",
-                           (fails, index_no))
                 left = app.config["MAX_PIN_TRIES"] - fails
                 return jsonify(ok=False, message=f"Wrong PIN. {left} attempt(s) left."), 401
             db.execute("UPDATE students SET failed_attempts = 0 WHERE index_no = ?", (index_no,))
@@ -378,6 +390,17 @@ def register_student_routes(app):
         # --- save (atomic) ---
         db.execute("BEGIN IMMEDIATE")
         try:
+            existing = db.execute("SELECT * FROM signins WHERE session_id=? AND index_no=?",
+                                  (s["id"], index_no)).fetchone()
+            if existing and existing["status"] == "present":
+                db.execute("COMMIT")
+                return jsonify(status="already", name=student["name"],
+                               message="You are already marked present.")
+            if existing and existing["status"] in ("rejected", "absent"):
+                db.execute("COMMIT")
+                return jsonify(status=existing["status"], name=student["name"],
+                               message="Your lecturer has reviewed your entry for this class. "
+                                       "Please speak to them.")
             if existing:   # a retry: pair flags were already counted on the first attempt
                 score, reasons, bumps = 0, [], []
             else:
@@ -410,10 +433,6 @@ def register_student_routes(app):
                            "WHERE session_id = ? AND index_no = ?",
                            (pts, flags.join_reasons(row["flag_reasons"], [why]), s["id"], other))
             db.execute("COMMIT")
-        except sqlite3.IntegrityError:  # double tap / two tabs at the same moment
-            db.execute("ROLLBACK")
-            return jsonify(status="already", name=student["name"],
-                           message="You are already marked present.")
         except Exception:
             db.execute("ROLLBACK")
             raise
@@ -639,18 +658,24 @@ def register_lecturer_routes(app):
         if action not in ("approve", "reject"):
             abort(404)
         db = database.get_db()
-        if action == "approve":
-            row = db.execute("SELECT flag_reasons FROM signins WHERE session_id=? AND index_no=? "
-                             "AND status='pending'", (sid, index_no)).fetchone()
-            if row:
-                db.execute(
-                    "UPDATE signins SET status='present', flag_score=flag_score+?, flag_reasons=? "
-                    "WHERE session_id=? AND index_no=?",
-                    (flags.APPROVED_FROM_PENDING,
-                     flags.join_reasons(row["flag_reasons"], ["approved from Pending"]), sid, index_no))
-        else:
-            db.execute("UPDATE signins SET status='rejected' WHERE session_id=? AND index_no=? "
-                       "AND status='pending'", (sid, index_no))
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            if action == "approve":
+                row = db.execute("SELECT flag_reasons FROM signins WHERE session_id=? AND index_no=? "
+                                 "AND status='pending'", (sid, index_no)).fetchone()
+                if row:
+                    db.execute(
+                        "UPDATE signins SET status='present', flag_score=flag_score+?, flag_reasons=? "
+                        "WHERE session_id=? AND index_no=?",
+                        (flags.APPROVED_FROM_PENDING,
+                         flags.join_reasons(row["flag_reasons"], ["approved from Pending"]), sid, index_no))
+            else:
+                db.execute("UPDATE signins SET status='rejected' WHERE session_id=? AND index_no=? "
+                           "AND status='pending'", (sid, index_no))
+            db.execute("COMMIT")
+        except Exception:
+            db.execute("ROLLBACK")
+            raise
         if request.headers.get("X-Requested-With") == "fetch":
             return jsonify(ok=True)
         return redirect(url_for("session_live", sid=sid))
@@ -706,13 +731,20 @@ def register_lecturer_routes(app):
             row = db.execute("SELECT flag_reasons FROM signins WHERE session_id=? AND index_no=?",
                              (sid, index_no)).fetchone()
             if row:
+                existing_reasons = row["flag_reasons"]
+                new = [] if "absent at spot check" in existing_reasons else ["absent at spot check"]
                 db.execute("UPDATE signins SET status='absent', flag_reasons=? "
                            "WHERE session_id=? AND index_no=?",
-                           (flags.join_reasons(row["flag_reasons"], ["absent at spot check"]),
-                            sid, index_no))
+                           (flags.join_reasons(existing_reasons, new), sid, index_no))
         else:  # corrected to present
-            db.execute("UPDATE signins SET status='present' WHERE session_id=? AND index_no=? "
-                       "AND status='absent'", (sid, index_no))
+            row = db.execute("SELECT flag_reasons FROM signins WHERE session_id=? AND index_no=?",
+                             (sid, index_no)).fetchone()
+            if row:
+                clean = "; ".join(r for r in row["flag_reasons"].split("; ")
+                                  if r and r != "absent at spot check")
+                db.execute("UPDATE signins SET status='present', flag_reasons=? "
+                           "WHERE session_id=? AND index_no=? AND status='absent'",
+                           (clean, sid, index_no))
         db.execute("COMMIT")
         return redirect(url_for("spotcheck", sid=sid))
 

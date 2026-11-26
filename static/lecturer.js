@@ -38,7 +38,7 @@
   var live = $('live');
   if (!live) return;
   var sid = live.dataset.sid, csrf = live.dataset.csrf, stepLen = parseFloat(live.dataset.step);
-  var lastStep = null;
+  var lastStep = null, lastPendingJSON = null, failures = 0;
 
   function fmt(sec) {
     var m = Math.floor(sec / 60), s = sec % 60;
@@ -76,20 +76,48 @@
       fd.append('csrf', csrf); fd.append('index_no', indexNo);
       fetch('/lecturer/session/' + sid + '/pending/' + action, {
         method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin'
+      }).then(function (r) {
+        if (!r.ok || r.redirected) throw new Error('not saved');
+      }).catch(function () {
+        lastPendingJSON = null;                  // force a redraw so the buttons work again
+        $('window-line').textContent = 'That did not save. Please try again.';
       }).then(poll);
     });
     return btn;
   }
 
+  // The alert sits inside the QR box so it stays visible in full-screen projector mode.
+  function alertBox(text, show) {
+    var box = $('qr-alert');
+    box.textContent = text;
+    box.hidden = !show;
+  }
+  function problem(text) {
+    failures += 1;
+    $('window-line').textContent = text;
+    if (failures >= 3) alertBox(text + ' The QR code may be out of date.', true);
+  }
+
   function poll() {
     fetch('/lecturer/session/' + sid + '/live', { credentials: 'same-origin', cache: 'no-store' })
-      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (r.redirected) {   // the lecturer login ran out: students can no longer get a fresh code
+          alertBox('Your lecturer login has expired, so the QR code is no longer updating. ' +
+                   'Reload this page and sign in again.', true);
+          return null;
+        }
+        if (!r.ok) { problem('Server problem (' + r.status + '). Retrying\u2026'); return null; }
+        return r.json();
+      })
       .then(function (d) {
+        if (!d) return;
+        failures = 0; alertBox('', false);
         $('n-present').textContent = d.present;
         $('n-roster').textContent = d.roster;
         $('n-pending').textContent = d.pending_count;
         $('n-flagged').textContent = d.flagged;
-        renderPending(d.pending);
+        var pj = JSON.stringify(d.pending);
+        if (pj !== lastPendingJSON) { lastPendingJSON = pj; renderPending(d.pending); }
         $('qr-open').hidden = !d.open;
         $('qr-closed').hidden = d.open;
         if (d.open) {
@@ -104,7 +132,7 @@
           $('window-line').textContent = 'Sign-in is closed.';
         }
       })
-      .catch(function () { $('window-line').textContent = 'Connection lost. Retrying\u2026'; });
+      .catch(function () { problem('Connection lost. Retrying\u2026'); });
   }
 
   var fs = $('fs-btn');

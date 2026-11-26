@@ -12,6 +12,7 @@
   <div class="live">
     <section class="card qrbox" aria-label="QR code for students">
       <div id="qr-open">
+        <div class="msg bad" id="qr-alert" role="alert" hidden></div>
         <img id="qr" alt="QR code. Students scan it with their phone camera." width="384" height="384">
         <div class="bar" aria-hidden="true"><i id="qr-bar"></i></div>
         <p class="muted">Can't scan? Open <b>{{ public_host }}/j</b> and type</p>

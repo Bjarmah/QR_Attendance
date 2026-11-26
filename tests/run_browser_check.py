@@ -149,6 +149,32 @@ try:
         lec.wait_for_function("document.getElementById('n-pending').textContent === '1'", timeout=10000)
         check("lecturer sees the pending student appear live", "Student 2" in lec.inner_text("#pending-body"))
         lec.screenshot(path=f"{OUT}/lecturer_pending.png")
+
+        # --- the Approve request fails once (flaky network): the button must come back, not stay dead
+        lec.route("**/pending/approve", lambda route: route.abort())
+        lec.click("#pending-body >> text=Approve")
+        lec.wait_for_timeout(1500)
+        lec.unroute("**/pending/approve")
+        lec.wait_for_timeout(3500)
+        check("a failed Approve leaves the button usable (no stuck button)",
+              lec.evaluate("(() => { const b = document.querySelector('#pending-body button.ok'); return !!b && !b.disabled; })()"))
+        # --- a server hiccup is not an expired login
+        lec.route("**/live", lambda route: route.fulfill(status=502, body="Bad gateway"))
+        lec.wait_for_function("document.getElementById('window-line').textContent.includes('Server problem')", timeout=8000)
+        check("a 502 is reported as a server problem, not an expired login", "expired" not in lec.inner_text("#window-line"))
+        lec.unroute("**/live")
+        # --- an expired lecturer login must be visible on the projector (inside the full-screen element)
+        lec.route("**/live", lambda route: route.fulfill(status=302, headers={"Location": "/lecturer/login"}))
+        lec.wait_for_function("!document.getElementById('qr-alert').hidden", timeout=8000)
+        check("expired login raises an alert inside the QR box", "expired" in lec.inner_text("#qr-alert"))
+        lec.click("#fs-btn")
+        lec.wait_for_function("document.fullscreenElement && document.fullscreenElement.id === 'qr-open'", timeout=5000)
+        check("that alert is part of the full-screen projector view",
+              lec.evaluate("document.fullscreenElement.contains(document.getElementById('qr-alert'))"))
+        lec.evaluate("document.exitFullscreen()")
+        lec.unroute("**/live")
+        lec.wait_for_function("document.getElementById('qr-alert').hidden", timeout=8000)
+        check("the alert clears by itself once the server answers again", True)
         lec.click("#pending-body >> text=Approve")
         lec.wait_for_function("document.getElementById('n-pending').textContent === '0' && document.getElementById('n-present').textContent === '2'", timeout=10000)
         check("approving moves the student to present", True)
