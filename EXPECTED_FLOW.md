@@ -21,7 +21,7 @@
 pip install -r requirements.txt
 export LECTURER_PASSWORD="pw" SECRET_KEY="test-key"
 flask --app app run --port 5000          # open http://localhost:5000
-python -m pytest -q tests                  # expect 41 passed
+python -m pytest -q tests                  # expect 42 passed
 pip install playwright && playwright install chromium
 python tests/run_browser_check.py          # expect 51 passed, 0 failed
 ```

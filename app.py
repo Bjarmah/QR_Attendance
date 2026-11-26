@@ -479,16 +479,19 @@ def register_lecturer_routes(app):
     @lecturer_required
     def dashboard():
         db = database.get_db()
+        now = time.time()
         sessions = db.execute(
             "SELECT s.*, "
             "(SELECT COUNT(*) FROM signins x WHERE x.session_id = s.id AND x.status='present') AS present, "
             "(SELECT COUNT(*) FROM signins x WHERE x.session_id = s.id AND x.status='pending') AS pending "
             "FROM sessions s ORDER BY started_at DESC LIMIT 30").fetchall()
+        ongoing = [s for s in sessions if window_open(s, now)]
+        past = [s for s in sessions if not window_open(s, now)]
         roster = db.execute("SELECT COUNT(*) AS n, SUM(pin_hash IS NOT NULL) AS reg FROM students").fetchone()
         courses = [r["course"] for r in db.execute(
             "SELECT DISTINCT course FROM sessions ORDER BY course")]
-        return render_template("dashboard.html", sessions=sessions, roster=roster, courses=courses,
-                               now=time.time())
+        return render_template("dashboard.html", ongoing=ongoing, past=past, roster=roster,
+                               courses=courses, now=now)
 
     @app.post("/lecturer/roster")
     @lecturer_required

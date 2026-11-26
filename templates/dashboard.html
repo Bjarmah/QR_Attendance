@@ -29,6 +29,28 @@
     {% endfor %}
   {% endwith %}
 
+  {% if ongoing %}
+  <section class="card" id="ongoing-card" data-reload-in="{{ ((ongoing|map(attribute='window_ends_at')|min - now)|int) + 2 }}" aria-label="Ongoing class">
+    <div class="card-head">
+      <span class="eyebrow"><span class="tag ok">Open</span> Live now</span>
+      <h2>Ongoing {{ "class" if ongoing|length == 1 else "classes" }}</h2>
+    </div>
+    {% for s in ongoing %}
+      {% set mins_left = [1, ((s.window_ends_at - now + 59) // 60)|int]|max %}
+      <div class="row" style="justify-content:space-between;padding:.45rem 0;{% if not loop.last %}border-bottom:1px solid var(--line);margin-bottom:.45rem{% endif %}">
+        <div>
+          <b>{{ s.course }}</b>
+          <div class="muted">{{ s.present }} present &middot; {{ s.pending }} pending &middot; closes in {{ mins_left }} min</div>
+        </div>
+        <div class="row">
+          <a class="btn" href="{{ url_for('session_live', sid=s.id) }}">Open live QR</a>
+          <a class="btn secondary" href="{{ url_for('spotcheck', sid=s.id) }}">Spot check</a>
+        </div>
+      </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
   <div class="live">
     <section class="card">
       <div class="card-head">
@@ -83,18 +105,18 @@
     </section>
   </div>
 
-  <section class="card">
+  <section class="card" id="past-card">
     <div class="card-head">
       <h2>Past classes</h2>
     </div>
-    {% if not sessions %}<p class="muted" style="margin:0">No classes yet. Start one above.</p>{% else %}
+    {% if not past %}<p class="muted" style="margin:0">{{ "No past classes yet." if ongoing else "No classes yet. Start one above." }}</p>{% else %}
     <div class="scroll"><table>
       <thead><tr><th>Date</th><th>Course</th><th>Present</th><th>Pending</th><th>Status</th><th>Actions</th></tr></thead>
       <tbody>
-      {% for s in sessions %}
+      {% for s in past %}
         <tr>
           <td>{{ s.started_at|clock }}</td><td><b>{{ s.course }}</b></td><td>{{ s.present }}</td><td>{{ s.pending }}</td>
-          <td>{% if not s.closed and s.window_ends_at > now %}<span class="tag ok">Open</span>{% else %}<span class="tag">Closed</span>{% endif %}</td>
+          <td><span class="tag">Closed</span></td>
           <td><a href="{{ url_for('session_live', sid=s.id) }}">Open</a> &middot; <a href="{{ url_for('spotcheck', sid=s.id) }}">Spot check</a></td>
         </tr>
       {% endfor %}

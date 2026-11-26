@@ -34,6 +34,15 @@
     });
   }
 
+  /* ---- dashboard: auto-move ongoing card to past once window ends ---- */
+  var ongoingCard = $('ongoing-card');
+  if (ongoingCard) {
+    var reloadIn = parseInt(ongoingCard.dataset.reloadIn, 10);
+    if (reloadIn > 0 && reloadIn <= 7200) {
+      setTimeout(function () { location.reload(); }, reloadIn * 1000);
+    }
+  }
+
   /* ---- live session page ---- */
   var live = $('live');
   if (!live) return;

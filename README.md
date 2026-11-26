@@ -56,7 +56,7 @@ Flag points live at the top of `flags.py`; tune them after a few real classes.
 ## Tests
 
 ```bash
-pip install pytest && python -m pytest -q tests            # 41 fast checks, no browser needed
+pip install pytest && python -m pytest -q tests            # 42 fast checks, no browser needed
 pip install playwright && playwright install chromium
 python tests/run_browser_check.py                           # 51 checks in a real headless Chrome
 ```

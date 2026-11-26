@@ -245,6 +245,23 @@ def test_qr_image_dashboard_and_report_render(app, klass, lecturer):
         assert lecturer.get(url).status_code == 200, url
 
 
+def test_dashboard_ongoing_card_moves_to_past_when_expired(app, klass, lecturer):
+    sid, _ = klass
+    html = lecturer.get("/lecturer").data
+    assert b'id="ongoing-card"' in html and b"Open live QR" in html
+    past_part = html.split(b'id="past-card"')[1].split(b"</section>")[0]
+    assert b"No past classes yet." in past_part and b"MCS 601" not in past_part
+
+    with app.app_context():
+        from db import get_db
+        get_db().execute("UPDATE sessions SET window_ends_at = ? WHERE id = ?", (time.time() - 1, sid))
+
+    html2 = lecturer.get("/lecturer").data
+    assert b'id="ongoing-card"' not in html2
+    past_part2 = html2.split(b'id="past-card"')[1].split(b"</section>")[0]
+    assert b"MCS 601" in past_part2
+
+
 def _roster_count(app):
     with app.app_context():
         from db import get_db
