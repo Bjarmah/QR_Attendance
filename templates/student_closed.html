@@ -2,9 +2,19 @@
 {% block title %}Attendance{% endblock %}
 {% block body %}
 <main class="wrap">
-  <div class="status warn"><div class="mark" aria-hidden="true">!</div>
-  <h1>{{ message }}</h1>
-  <p class="muted">If you are in class, ask your lecturer for help.</p>
-  <p><a href="{{ url_for('join_by_code') }}">Enter a 6-digit code instead</a></p></div>
+  <div class="topbar">
+    <a class="brand" href="{{ url_for('home') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zm4 4h3v3h-3zm0-4h3m-7 4h3"/></svg>
+      QR Attendance
+    </a>
+  </div>
+  <section class="card status warn">
+    <div class="mark" aria-hidden="true">!</div>
+    <h1>{{ message }}</h1>
+    <p class="muted">If you are in class, ask your lecturer for help.</p>
+    <div class="row" style="justify-content:center;margin-top:1rem">
+      <a class="btn secondary" href="{{ url_for('join_by_code') }}">Enter a 6-digit code instead</a>
+    </div>
+  </section>
 </main>
 {% endblock %}

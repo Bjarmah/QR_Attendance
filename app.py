@@ -495,7 +495,7 @@ def register_lecturer_routes(app):
     def upload_roster():
         f = request.files.get("roster")
         if not f or not f.filename:
-            flash("Choose a CSV file with index number and name columns.")
+            flash("Choose a CSV file with index number and name columns.", "warn")
             return redirect(url_for("dashboard"))
         db = database.get_db()
         added = updated = skipped = dupes = 0
@@ -524,14 +524,14 @@ def register_lecturer_routes(app):
         except Exception:
             db.execute("ROLLBACK")
             flash("Could not read that file. Use the roster template (.xlsx) or a .csv with "
-                  "index number and name columns.")
+                  "index number and name columns.", "bad")
             return redirect(url_for("dashboard"))
         msg = f"Roster saved: {added} added, {updated} updated."
         if skipped:
             msg += f" {skipped} row(s) skipped (header, example or invalid index number)."
         if dupes:
             msg += f" {dupes} duplicate index number(s) in the file: the last name was kept."
-        flash(msg)
+        flash(msg, "warn" if dupes else "ok")
         return redirect(url_for("dashboard"))
 
     @app.post("/lecturer/student/reset")
@@ -542,7 +542,7 @@ def register_lecturer_routes(app):
         db = database.get_db()
         st = db.execute("SELECT name FROM students WHERE index_no = ?", (idx,)).fetchone()
         if not st:
-            flash("No student with that index number is on the roster.")
+            flash("No student with that index number is on the roster.", "bad")
             return redirect(url_for("dashboard"))
         db.execute("BEGIN IMMEDIATE")
         db.execute("UPDATE students SET pin_hash = NULL, failed_attempts = 0, locked_until = 0, "
@@ -551,7 +551,7 @@ def register_lecturer_routes(app):
         db.execute("INSERT INTO login_events (index_no, at, kind, ip) VALUES (?, ?, 'pin_reset', ?)",
                    (idx, time.time(), client_ip()))
         db.execute("COMMIT")
-        flash(f"{st['name']} can register again with a new PIN at the next scan.")
+        flash(f"{st['name']} can register again with a new PIN at the next scan.", "ok")
         return redirect(url_for("dashboard"))
 
     @app.post("/lecturer/session/new")
@@ -563,11 +563,11 @@ def register_lecturer_routes(app):
             radius = float(request.form.get("radius_m") or app.config["DEFAULT_RADIUS_M"])
             minutes = float(request.form.get("window_min") or app.config["DEFAULT_WINDOW_MIN"])
         except (KeyError, ValueError):
-            flash("Set the venue location first (tap \"Set venue here\") and check the numbers.")
+            flash("Set the venue location first (tap \"Set venue here\") and check the numbers.", "bad")
             return redirect(url_for("dashboard"))
         if not (-90 <= lat <= 90 and -180 <= lon <= 180) or not (20 <= radius <= 1000) \
                 or not (1 <= minutes <= 120):
-            flash("Radius must be 20-1000 m and the window 1-120 minutes.")
+            flash("Radius must be 20-1000 m and the window 1-120 minutes.", "bad")
             return redirect(url_for("dashboard"))
         course = (request.form.get("course") or "Class").strip()[:80]
         now = time.time()

@@ -2,9 +2,23 @@
 {% block title %}{{ s.course }}{% endblock %}
 {% block body %}
 <main class="wrap wide" id="live" data-sid="{{ s.id }}" data-csrf="{{ csrf_token() }}" data-step="{{ step_s }}">
-  <div class="row" style="justify-content:space-between">
-    <div><h1>{{ s.course }}</h1><p class="muted">Started {{ s.started_at|clock }} &middot; radius {{ s.radius_m|int }} m</p></div>
-    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zm4 4h3v3h-3zm0-4h3m-7 4h3"/></svg>
+      QR Attendance
+    </a>
+    <div class="nav-links">
+      <a href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a href="{{ url_for('spotcheck', sid=s.id) }}">Spot check</a>
+    </div>
+  </header>
+
+  <div class="page-head">
+    <div>
+      <span class="eyebrow">Live session</span>
+      <h1>{{ s.course }}</h1>
+      <p class="muted" style="margin:0">Started {{ s.started_at|clock }} &middot; radius {{ s.radius_m|int }} m</p>
+    </div>
   </div>
 
   {% for w in warnings %}<div class="msg warn" role="alert">{{ w }}</div>{% endfor %}
@@ -13,28 +27,31 @@
     <section class="card qrbox" aria-label="QR code for students">
       <div id="qr-open">
         <div class="msg bad" id="qr-alert" role="alert" hidden></div>
-        <img id="qr" alt="QR code. Students scan it with their phone camera." width="384" height="384">
+        <div class="qr-frame">
+          <img id="qr" alt="QR code. Students scan it with their phone camera." width="384" height="384">
+        </div>
         <div class="bar" aria-hidden="true"><i id="qr-bar"></i></div>
-        <p class="muted">Can't scan? Open <b>{{ public_host }}/j</b> and type</p>
+        <p class="muted" style="margin-bottom:.3rem">Can't scan? Open <b>{{ public_host }}/j</b> and type</p>
         <div class="code" id="code" aria-live="off">------</div>
-        <p style="margin-top:.6rem"><button type="button" class="secondary small" id="fs-btn">Show full screen for the projector</button></p>
+        <p style="margin-top:.55rem;margin-bottom:0"><button type="button" class="secondary small" id="fs-btn">Show full screen for the projector</button></p>
       </div>
       <div id="qr-closed" hidden>
+        <div class="mark" style="margin-top:.5rem" aria-hidden="true">&times;</div>
         <h2>Sign-in is closed</h2>
-        <p class="muted">No more students can sign in to this class.</p>
+        <p class="muted" style="margin:0 auto">No more students can sign in to this class.</p>
       </div>
     </section>
 
     <div>
       <section class="card">
         <div class="stats">
-          <div class="stat"><b id="n-present">0</b>present</div>
-          <div class="stat"><b id="n-roster">0</b>on roster</div>
-          <div class="stat"><b id="n-pending">0</b>pending</div>
-          <div class="stat"><b id="n-flagged">0</b>flagged</div>
+          <div class="stat"><b id="n-present">0</b>Present</div>
+          <div class="stat"><b id="n-roster">0</b>On roster</div>
+          <div class="stat"><b id="n-pending">0</b>Pending</div>
+          <div class="stat"><b id="n-flagged">0</b>Flagged</div>
         </div>
-        <p class="muted" style="margin-top:.8rem">Compare the present count with the people you can see in the room. If it is higher, check the spot-check list.</p>
-        <p id="window-line" class="muted"></p>
+        <p class="muted" style="margin-top:.85rem">Compare the present count with the people you can see in the room. If it is higher, check the spot-check list.</p>
+        <p id="window-line" class="pill" style="margin-bottom:.9rem"></p>
         <div class="row">
           <form method="post" action="{{ url_for('close_session', sid=s.id) }}" id="close-form">
             <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -45,10 +62,12 @@
       </section>
 
       <section class="card" aria-labelledby="pending-h">
-        <h2 id="pending-h">Waiting for your approval</h2>
-        <p class="muted" id="pending-empty">Nobody is waiting.</p>
+        <div class="card-head">
+          <h2 id="pending-h">Waiting for your approval</h2>
+        </div>
+        <p class="muted" id="pending-empty" style="margin:0">Nobody is waiting.</p>
         <div class="scroll"><table id="pending-table" hidden>
-          <thead><tr><th>Student</th><th>Why</th><th></th></tr></thead>
+          <thead><tr><th>Student</th><th>Why</th><th>Decision</th></tr></thead>
           <tbody id="pending-body"></tbody>
         </table></div>
       </section>

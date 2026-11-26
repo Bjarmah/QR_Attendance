@@ -2,12 +2,24 @@
 {% block title %}Lecturer sign-in{% endblock %}
 {% block body %}
 <main class="wrap">
-  <h1>Lecturer sign-in</h1>
-  {% if error %}<div class="msg bad" role="alert">{{ error }}</div>{% endif %}
-  <form method="post" class="card">
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
-    <p></p><button type="submit">Sign in</button>
-  </form>
+  <div class="topbar">
+    <a class="brand" href="{{ url_for('home') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zm4 4h3v3h-3zm0-4h3m-7 4h3"/></svg>
+      QR Attendance
+    </a>
+    <span class="muted">Lecturer portal</span>
+  </div>
+  <section class="card">
+    <div class="card-head">
+      <h1>Lecturer sign-in</h1>
+      <p class="muted">Enter your password to start sessions, project QR codes, and export attendance.</p>
+    </div>
+    {% if error %}<div class="msg bad" role="alert">{{ error }}</div>{% endif %}
+    <form method="post">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+      <p style="margin-top:1rem;margin-bottom:0"><button type="submit" class="full">Sign in</button></p>
+    </form>
+  </section>
 </main>
 {% endblock %}

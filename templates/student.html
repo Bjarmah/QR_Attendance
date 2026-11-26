@@ -2,40 +2,48 @@
 {% block title %}Sign in to class{% endblock %}
 {% block body %}
 <main class="wrap" id="app" data-sid="{{ s.id }}" data-token="{{ token }}" data-name="{{ student_name }}">
-  <p class="muted">{{ s.course }}</p>
+  <div class="topbar">
+    <span class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zm4 4h3v3h-3zm0-4h3m-7 4h3"/></svg>
+      QR Attendance
+    </span>
+    <span class="pill">{{ s.course }}</span>
+  </div>
 
-  <section id="view-work" class="status" aria-live="polite">
-    <div class="mark spin" aria-hidden="true">&#9696;</div>
+  <section id="view-work" class="card status" aria-live="polite">
+    <div class="mark" aria-hidden="true"><div class="spinner"></div></div>
     <h1 id="work-title">Checking your location&hellip;</h1>
     <p class="muted" id="work-note">If your browser asks, tap <b>Allow</b> so we can confirm you are near the class.</p>
   </section>
 
-  <section id="view-result" class="status" hidden aria-live="polite">
+  <section id="view-result" class="card status" hidden aria-live="polite">
     <div class="mark" id="result-mark" aria-hidden="true"></div>
     <h1 id="result-title"></h1>
-    <p id="result-text"></p>
-    <div class="row" id="result-actions" style="justify-content:center"></div>
+    <p id="result-text" class="muted"></p>
+    <div class="row" id="result-actions" style="justify-content:center;margin-top:1rem"></div>
   </section>
 
-  <section id="view-auth" hidden>
-    <h1>Who are you?</h1>
-    <p class="muted">You only do this once on this phone. After that, scanning is all it takes.</p>
+  <section id="view-auth" class="card" hidden>
+    <div class="card-head">
+      <h1>Who are you?</h1>
+      <p class="muted">You only do this once on this phone. After that, scanning is all it takes.</p>
+    </div>
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="tab-register" aria-selected="true">First time here</button>
       <button type="button" role="tab" id="tab-login" aria-selected="false">I already registered</button>
     </div>
-    <form id="auth-form" class="card" autocomplete="on">
+    <form id="auth-form" autocomplete="on">
       <label for="index_no">Index number</label>
-      <input id="index_no" name="username" autocomplete="username" autocapitalize="characters" required>
+      <input id="index_no" name="username" autocomplete="username" autocapitalize="characters" placeholder="e.g. PS/MCS/26/0001" required>
       <label for="pin">6-digit PIN</label>
       <input id="pin" name="password" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required>
       <div id="confirm-box">
         <label for="pin2">Repeat the PIN</label>
         <input id="pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
-        <p class="muted" style="margin-top:.4rem">Choose a PIN you will remember and do not share it. Anyone with your PIN can sign in as you.</p>
+        <p class="muted" style="margin-top:.45rem">Choose a PIN you will remember and do not share it. Anyone with your PIN can sign in as you.</p>
       </div>
       <div id="auth-error" class="msg bad" role="alert" hidden></div>
-      <p></p><button type="submit" id="auth-submit">Register and sign in</button>
+      <p style="margin-top:1rem;margin-bottom:0"><button type="submit" id="auth-submit" class="full">Register and sign in</button></p>
     </form>
   </section>
 </main>

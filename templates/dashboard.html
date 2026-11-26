@@ -2,28 +2,46 @@
 {% block title %}Dashboard{% endblock %}
 {% block body %}
 <main class="wrap wide">
-  <div class="row" style="justify-content:space-between">
-    <h1>Attendance dashboard</h1>
-    <form method="post" action="{{ url_for('lecturer_logout') }}" class="inline">
-      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <button class="secondary small" type="submit">Sign out</button>
-    </form>
+  <header class="topbar">
+    <span class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zm4 4h3v3h-3zm0-4h3m-7 4h3"/></svg>
+      QR Attendance
+    </span>
+    <div class="nav-links">
+      <a href="{{ url_for('report') }}">Pattern report</a>
+      <form method="post" action="{{ url_for('lecturer_logout') }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="secondary small" type="submit">Sign out</button>
+      </form>
+    </div>
+  </header>
+
+  <div class="page-head">
+    <div>
+      <h1>Attendance dashboard</h1>
+      <p class="muted" style="margin:0">Manage your roster, launch live sign-in sessions, and export records.</p>
+    </div>
   </div>
 
-  {% with messages = get_flashed_messages() %}
-    {% for m in messages %}<div class="msg ok" role="status">{{ m }}</div>{% endfor %}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in messages %}
+      <div class="msg {{ cat if cat in ('ok', 'warn', 'bad') else 'ok' }}" role="{{ 'alert' if cat == 'bad' else 'status' }}">{{ m }}</div>
+    {% endfor %}
   {% endwith %}
 
   <div class="live">
     <section class="card">
-      <h2>Start a class</h2>
+      <div class="card-head">
+        <h2>Start a class</h2>
+        <p class="muted">Set your hall coordinates first, then project the rotating QR code.</p>
+      </div>
       {% if roster.n == 0 %}<div class="msg warn">Upload your class roster first (right).</div>{% endif %}
       <form method="post" action="{{ url_for('new_session') }}" id="session-form">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <label for="course">Course or class name</label>
-        <input id="course" name="course" value="{{ courses[0] if courses else '' }}" list="course-list" required maxlength="80">
+        <input id="course" name="course" value="{{ courses[0] if courses else '' }}" list="course-list" placeholder="e.g. MCS 601" required maxlength="80">
         <datalist id="course-list">{% for c in courses %}<option value="{{ c }}">{% endfor %}</datalist>
-        <div class="row" style="margin-top:.4rem">
+        <div class="row" style="margin-top:.4rem;align-items:flex-end">
           <div style="flex:1;min-width:8rem"><label for="window_min">Sign-in window (minutes)</label>
             <input id="window_min" name="window_min" type="number" min="1" max="120" value="{{ config.DEFAULT_WINDOW_MIN }}"></div>
           <div style="flex:1;min-width:8rem"><label for="radius_m">Venue radius (metres)</label>
@@ -37,40 +55,45 @@
           <span id="venue-status" class="muted" role="status">Not set yet.</span>
           <button type="button" class="secondary small" id="use-anyway" hidden>Use this anyway</button>
         </div>
-        <p class="muted" style="margin-top:.5rem">Tap this while standing in the lecture hall. A phone gives a much better GPS fix than a laptop, so open this page on your phone for this step if you can.</p>
+        <p class="muted" style="margin-top:.55rem">Tap this while standing in the lecture hall. A phone gives a much better GPS fix than a laptop, so open this page on your phone for this step if you can.</p>
         <button type="submit" id="start-btn" disabled>Start class</button>
       </form>
     </section>
 
     <section class="card">
-      <h2>Class roster</h2>
-      <p>{{ roster.n }} student(s){% if roster.n %}, {{ roster.reg or 0 }} registered with a PIN{% endif %}.</p>
+      <div class="card-head">
+        <h2>Class roster</h2>
+        <p class="muted">{{ roster.n }} student(s){% if roster.n %}, {{ roster.reg or 0 }} registered with a PIN{% endif %}.</p>
+      </div>
       <form method="post" action="{{ url_for('upload_roster') }}" enctype="multipart/form-data">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <label for="roster">Roster file (.xlsx template or .csv)</label>
         <input id="roster" name="roster" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-        <p></p><button type="submit" class="secondary">Upload roster</button>
+        <p style="margin-top:.75rem"><button type="submit" class="secondary">Upload roster</button></p>
       </form>
-      <p class="muted" style="margin-top:.6rem">Uploading again adds new students and updates names. PINs are kept.</p>
-      <form method="post" action="{{ url_for('reset_pin') }}" style="margin-top:1rem">
+      <p class="muted" style="margin-top:.2rem">Uploading again adds new students and updates names. PINs are kept.</p>
+      <hr style="border:0;border-top:1px solid var(--line);margin:1rem 0">
+      <form method="post" action="{{ url_for('reset_pin') }}">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <label for="reset_idx">Reset a student's PIN (forgotten or locked out)</label>
         <div class="row"><input id="reset_idx" name="index_no" placeholder="Index number" required style="flex:1;min-width:10rem">
         <button type="submit" class="secondary">Reset</button></div>
-        <p class="muted" style="margin-top:.4rem">They register again with a new PIN the next time they scan in class.</p>
+        <p class="muted" style="margin-top:.45rem;margin-bottom:0">They register again with a new PIN the next time they scan in class.</p>
       </form>
     </section>
   </div>
 
   <section class="card">
-    <h2>Past classes</h2>
-    {% if not sessions %}<p class="muted">No classes yet. Start one above.</p>{% else %}
+    <div class="card-head">
+      <h2>Past classes</h2>
+    </div>
+    {% if not sessions %}<p class="muted" style="margin:0">No classes yet. Start one above.</p>{% else %}
     <div class="scroll"><table>
-      <thead><tr><th>Date</th><th>Course</th><th>Present</th><th>Pending</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Date</th><th>Course</th><th>Present</th><th>Pending</th><th>Status</th><th>Actions</th></tr></thead>
       <tbody>
       {% for s in sessions %}
         <tr>
-          <td>{{ s.started_at|clock }}</td><td>{{ s.course }}</td><td>{{ s.present }}</td><td>{{ s.pending }}</td>
+          <td>{{ s.started_at|clock }}</td><td><b>{{ s.course }}</b></td><td>{{ s.present }}</td><td>{{ s.pending }}</td>
           <td>{% if not s.closed and s.window_ends_at > now %}<span class="tag ok">Open</span>{% else %}<span class="tag">Closed</span>{% endif %}</td>
           <td><a href="{{ url_for('session_live', sid=s.id) }}">Open</a> &middot; <a href="{{ url_for('spotcheck', sid=s.id) }}">Spot check</a></td>
         </tr>
@@ -81,7 +104,9 @@
   </section>
 
   <section class="card">
-    <h2>Export and reports</h2>
+    <div class="card-head">
+      <h2>Export and reports</h2>
+    </div>
     <form method="get" action="{{ url_for('export_xlsx') }}" class="row">
       <select name="course" aria-label="Course to export" style="max-width:20rem">
         <option value="">All courses</option>

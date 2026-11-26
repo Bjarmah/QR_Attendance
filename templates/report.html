@@ -2,22 +2,42 @@
 {% block title %}Pattern report{% endblock %}
 {% block body %}
 <main class="wrap wide">
-  <div class="row" style="justify-content:space-between">
-    <h1>Semester pattern report</h1><a href="{{ url_for('dashboard') }}">Dashboard</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zm4 4h3v3h-3zm0-4h3m-7 4h3"/></svg>
+      QR Attendance
+    </a>
+    <div class="nav-links">
+      <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    </div>
+  </header>
+
+  <div class="page-head">
+    <div>
+      <h1>Semester pattern report</h1>
+      <p class="muted" style="margin:0">Pairs of students who keep showing up as if they were one person. Showing pairs seen in at least {{ n }} classes.</p>
+    </div>
+    <form method="get" class="row">
+      <label for="min" style="margin:0">Minimum classes</label>
+      <input id="min" name="min" type="number" min="2" value="{{ n }}" style="max-width:5.5rem">
+      <button type="submit" class="secondary small">Update</button>
+    </form>
   </div>
-  <p>Pairs of students who keep showing up as if they were one person. One match can be a coincidence (identical phones, shared mobile network). Repeated matches are worth a conversation. Showing pairs seen in at least {{ n }} classes.</p>
-  <form method="get" class="row"><label for="min" style="margin:0">Minimum classes</label>
-    <input id="min" name="min" type="number" min="2" value="{{ n }}" style="max-width:6rem"><button type="submit" class="secondary small">Update</button></form>
+
+  <p class="muted">One match can be a coincidence (identical phones, shared mobile network). Repeated matches are worth a conversation.</p>
 
   {% macro pairs(title, rows, note) %}
   <section class="card">
-    <h2>{{ title }}</h2><p class="muted">{{ note }}</p>
-    {% if not rows %}<p>No pairs found.</p>{% else %}
+    <div class="card-head">
+      <h2>{{ title }}</h2>
+      <p class="muted">{{ note }}</p>
+    </div>
+    {% if not rows %}<p class="muted" style="margin:0">No pairs found.</p>{% else %}
     <div class="scroll"><table>
       <thead><tr><th>Student A</th><th>Student B</th><th>Classes</th></tr></thead>
       <tbody>{% for p in rows %}
-        <tr><td>{{ r.names.get(p.a_idx, '') }}<br><span class="muted">{{ p.a_idx }}</span></td>
-            <td>{{ r.names.get(p.b_idx, '') }}<br><span class="muted">{{ p.b_idx }}</span></td><td>{{ p.n }}</td></tr>
+        <tr><td><b>{{ r.names.get(p.a_idx, '') }}</b><br><span class="muted mono">{{ p.a_idx }}</span></td>
+            <td><b>{{ r.names.get(p.b_idx, '') }}</b><br><span class="muted mono">{{ p.b_idx }}</span></td><td><span class="tag">{{ p.n }}</span></td></tr>
       {% endfor %}</tbody>
     </table></div>{% endif %}
   </section>

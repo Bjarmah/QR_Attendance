@@ -1,9 +1,23 @@
 {% extends "base.html" %}
 {% block body %}
 <main class="wrap">
-  <h1>Class attendance</h1>
-  <p>Scan the QR code your lecturer is showing with your phone's camera. It opens a page that marks you present.</p>
-  <p>Can't scan it? <a href="{{ url_for('join_by_code') }}">Enter the 6-digit code instead</a>.</p>
-  <p class="muted"><a href="{{ url_for('lecturer_login') }}">Lecturer sign-in</a></p>
+  <div class="topbar" style="margin-bottom:1.5rem">
+    <span class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zm4 4h3v3h-3zm0-4h3m-7 4h3"/></svg>
+      QR Attendance
+    </span>
+    <a href="{{ url_for('lecturer_login') }}" class="muted" style="text-decoration:none;font-weight:500">Lecturer sign-in</a>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h1>Class attendance</h1>
+      <p class="muted">Scan the QR code projected in class with your phone's camera to mark yourself present.</p>
+    </div>
+    <p class="muted">First time on your phone, you'll register with your index number and a 6-digit PIN. After that, scanning signs you in automatically.</p>
+    <div class="row" style="margin-top:1rem">
+      <a class="btn" href="{{ url_for('join_by_code') }}">Enter 6-digit code</a>
+    </div>
+  </section>
 </main>
 {% endblock %}
