@@ -23,7 +23,7 @@ works; set `TRUST_PROXY=1` and `COOKIE_SECURE=1` behind it, and `BASE_URL=https:
 1. **Fill in `roster-template.xlsx`** (one row per student: index number, name), then upload it on the
    dashboard. A `.csv` with the same two columns also works. Header and example rows are skipped.
 2. **Start a class** on your phone: tap **Set venue here** while standing in the hall, then **Start class**.
-3. Project the live page (use **Show full screen for the projector** so the back row can scan). Students scan the QR; the 6-digit code under it is the fallback (they open `/j`).
+3. Project the live page from your laptop (open the **Ongoing class** card on the dashboard and click **Open live QR**, then **Show full screen for the projector** so the back row can scan). Students scan the QR; the 6-digit code under it is the fallback (they open `/j`).
 4. First time only, each student registers with their index number and a 6-digit PIN. Registration needs a live QR,
    so it can only happen in class. After that, scanning alone signs them in. A forgotten or locked PIN is reset
    from the dashboard (**Reset a student's PIN**); the student registers again at the next scan.

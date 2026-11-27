@@ -99,6 +99,7 @@ python tests/run_browser_check.py          # expect 51 passed, 0 failed
 | B6 | Open the live page over plain http on a non-localhost address | A warning says the site is not using https |
 | B7 | Tap **Show full screen for the projector** | The QR fills the screen with the code beneath it; leaving full screen restores the layout |
 | B8 | Start a class with radius 5 or window 999 | Rejected politely with a message, no error page |
+| B9 | Open `/lecturer` while a class is open, then after it closes or expires | Shown in the **Ongoing class** card with **Open live QR** while open; moves to **Past classes** once closed or expired |
 
 ### C. QR rotation and the fallback code
 
