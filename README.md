@@ -18,6 +18,21 @@ Open http://localhost:5000/lecturer and sign in. Browsers only allow location ac
 **HTTPS** (or localhost), so a real class needs the app hosted with HTTPS (any small host
 works; set `TRUST_PROXY=1` and `COOKIE_SECURE=1` behind it, and `BASE_URL=https://your-site`).
 
+## Hosting (PythonAnywhere)
+
+The live deployment runs on PythonAnywhere with WSGI pointing at `/home/Bajex/qr-attendance`.
+In the WSGI file, set `SECRET_KEY`, `LECTURER_PASSWORD`, `BASE_URL` (no trailing slash),
+`TRUST_PROXY=1`, and `COOKIE_SECURE=1` in `os.environ` **before** `from app import app as application`.
+
+To update the live site after pushing to GitHub:
+
+```bash
+cd ~/qr-attendance && git pull
+```
+
+Then click **Reload** on the PythonAnywhere **Web** tab. Make sure a roster is uploaded on `/lecturer`
+before starting a class.
+
 ## First class
 
 1. **Fill in `roster-template.xlsx`** (one row per student: index number, name), then upload it on the
@@ -60,6 +75,8 @@ pip install pytest && python -m pytest -q tests            # 42 fast checks, no 
 pip install playwright && playwright install chromium
 python tests/run_browser_check.py                           # 51 checks in a real headless Chrome
 ```
+
+See [EXPECTED_FLOW.md](EXPECTED_FLOW.md) for the full 95-case manual and automated verification spec (`A1`–`N5`).
 
 The browser check plays a lecturer laptop and several phones with simulated GPS: it decodes the real QR,
 registers, signs in, tests the geofence, Pending approval, blocked location, shared-phone flags, PIN
