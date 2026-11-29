@@ -1,14 +1,12 @@
 """QR attendance web app. Follows the design document (sections 5-16)."""
 import csv
 import hashlib
-import hmac
 import io
 import math
 import os
 import random
 import re
 import secrets
-import sqlite3
 import time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -461,12 +459,25 @@ def register_lecturer_routes(app):
     def lecturer_login():
         error = None
         if request.method == "POST":
-            if safe_eq(request.form.get("password", ""), app.config["LECTURER_PASSWORD"]):
+            db = database.get_db()
+            now = time.time()
+            cutoff = now - app.config["LOCK_SECONDS"]
+            fails = db.execute(
+                "SELECT COUNT(*) AS n FROM login_events "
+                "WHERE index_no = '__lecturer__' AND kind = 'lecturer_fail' AND at > ?",
+                (cutoff,)).fetchone()["n"]
+            if fails >= app.config["MAX_PIN_TRIES"]:
+                error = "Too many wrong passwords. Try again in 10 minutes."
+            elif safe_eq(request.form.get("password", ""), app.config["LECTURER_PASSWORD"]):
+                db.execute("DELETE FROM login_events WHERE index_no = '__lecturer__' AND kind = 'lecturer_fail'")
                 session.clear()
                 session["lecturer"] = True
                 nxt = request.args.get("next", "")
                 return redirect(nxt if nxt.startswith("/lecturer") else url_for("dashboard"))
-            error = "Wrong password."
+            else:
+                db.execute("INSERT INTO login_events (index_no, at, kind, ip) "
+                           "VALUES ('__lecturer__', ?, 'lecturer_fail', ?)", (now, client_ip()))
+                error = "Wrong password."
         return render_template("lecturer_login.html", error=error)
 
     @app.post("/lecturer/logout")
@@ -548,12 +559,16 @@ def register_lecturer_routes(app):
             flash("No student with that index number is on the roster.", "bad")
             return redirect(url_for("dashboard"))
         db.execute("BEGIN IMMEDIATE")
-        db.execute("UPDATE students SET pin_hash = NULL, failed_attempts = 0, locked_until = 0, "
-                   "registered_at = NULL WHERE index_no = ?", (idx,))
-        db.execute("DELETE FROM logins WHERE index_no = ?", (idx,))
-        db.execute("INSERT INTO login_events (index_no, at, kind, ip) VALUES (?, ?, 'pin_reset', ?)",
-                   (idx, time.time(), client_ip()))
-        db.execute("COMMIT")
+        try:
+            db.execute("UPDATE students SET pin_hash = NULL, failed_attempts = 0, locked_until = 0, "
+                       "registered_at = NULL WHERE index_no = ?", (idx,))
+            db.execute("DELETE FROM logins WHERE index_no = ?", (idx,))
+            db.execute("INSERT INTO login_events (index_no, at, kind, ip) VALUES (?, ?, 'pin_reset', ?)",
+                       (idx, time.time(), client_ip()))
+            db.execute("COMMIT")
+        except Exception:
+            db.execute("ROLLBACK")
+            raise
         flash(f"{st['name']} can register again with a new PIN at the next scan.", "ok")
         return redirect(url_for("dashboard"))
 
@@ -728,27 +743,31 @@ def register_lecturer_routes(app):
         db = database.get_db()
         now = time.time()
         db.execute("BEGIN IMMEDIATE")
-        db.execute("UPDATE spotchecks SET result=?, checked_at=? WHERE session_id=? AND index_no=?",
-                   (result, now, sid, index_no))
-        if result == "absent":
-            row = db.execute("SELECT flag_reasons FROM signins WHERE session_id=? AND index_no=?",
-                             (sid, index_no)).fetchone()
-            if row:
-                existing_reasons = row["flag_reasons"]
-                new = [] if "absent at spot check" in existing_reasons else ["absent at spot check"]
-                db.execute("UPDATE signins SET status='absent', flag_reasons=? "
-                           "WHERE session_id=? AND index_no=?",
-                           (flags.join_reasons(existing_reasons, new), sid, index_no))
-        else:  # corrected to present
-            row = db.execute("SELECT flag_reasons FROM signins WHERE session_id=? AND index_no=?",
-                             (sid, index_no)).fetchone()
-            if row:
-                clean = "; ".join(r for r in row["flag_reasons"].split("; ")
-                                  if r and r != "absent at spot check")
-                db.execute("UPDATE signins SET status='present', flag_reasons=? "
-                           "WHERE session_id=? AND index_no=? AND status='absent'",
-                           (clean, sid, index_no))
-        db.execute("COMMIT")
+        try:
+            db.execute("UPDATE spotchecks SET result=?, checked_at=? WHERE session_id=? AND index_no=?",
+                       (result, now, sid, index_no))
+            if result == "absent":
+                row = db.execute("SELECT flag_reasons FROM signins WHERE session_id=? AND index_no=?",
+                                 (sid, index_no)).fetchone()
+                if row:
+                    existing_reasons = row["flag_reasons"]
+                    new = [] if "absent at spot check" in existing_reasons else ["absent at spot check"]
+                    db.execute("UPDATE signins SET status='absent', flag_reasons=? "
+                               "WHERE session_id=? AND index_no=?",
+                               (flags.join_reasons(existing_reasons, new), sid, index_no))
+            else:  # corrected to present
+                row = db.execute("SELECT flag_reasons FROM signins WHERE session_id=? AND index_no=?",
+                                 (sid, index_no)).fetchone()
+                if row:
+                    clean = "; ".join(r for r in row["flag_reasons"].split("; ")
+                                      if r and r != "absent at spot check")
+                    db.execute("UPDATE signins SET status='present', flag_reasons=? "
+                               "WHERE session_id=? AND index_no=? AND status='absent'",
+                               (clean, sid, index_no))
+            db.execute("COMMIT")
+        except Exception:
+            db.execute("ROLLBACK")
+            raise
         return redirect(url_for("spotcheck", sid=sid))
 
     # ---- export and report

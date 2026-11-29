@@ -18,7 +18,7 @@
 
   function result(kind, mark, title, text, actions) {
     var box = $('view-result');
-    box.className = 'status ' + kind;
+    box.className = 'card status ' + kind;
     $('result-mark').textContent = mark;
     $('result-title').textContent = title;
     $('result-text').textContent = text || '';
