@@ -23,20 +23,20 @@ def in_parallel(n, fn):
 def test_two_phones_cannot_both_register_the_same_student(app, klass):
     for n in range(1, 7):
         idx = f"PS/MCS/26/000{n}"
-        pins = ("111111", "222222")
+        pins = ("482913", "739204")
         codes = in_parallel(2, lambda i: app.test_client().post("/api/auth", json=gate(app) | {
             "mode": "register", "index_no": idx, "pin": pins[i], "pin_confirm": pins[i]}).status_code)
         assert sorted(codes) == [200, 409], (idx, codes)
 
 
 def test_parallel_wrong_pins_never_get_more_than_the_limit(app, klass):
-    register(app, "PS/MCS/26/0001", pin="123456")
+    register(app, "PS/MCS/26/0001", pin="482913")
     codes = in_parallel(16, lambda i: app.test_client().post("/api/auth", json=gate(app) | {
         "mode": "login", "index_no": "PS/MCS/26/0001", "pin": "000000"}).status_code)
     assert codes.count(401) <= app.config["MAX_PIN_TRIES"] - 1, codes     # the 5th wrong guess locks (429)
     assert 200 not in codes
     ok = app.test_client().post("/api/auth", json=gate(app) | {
-        "mode": "login", "index_no": "PS/MCS/26/0001", "pin": "123456"})
+        "mode": "login", "index_no": "PS/MCS/26/0001", "pin": "482913"})
     assert ok.status_code == 429                      # locked even for the right PIN
 
 

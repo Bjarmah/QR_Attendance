@@ -246,6 +246,17 @@ select index_no, pin_hash from students limit 3;
 | N4 | Reload the site, then check the class data | The database file and previous classes are still there |
 | N5 | Download `backup.db` made with the documented backup command | Opens and contains students and sign-ins |
 
+### O. Index number picker & auth hardening
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| O1 | Open `/s/<sid>?t=<valid>` on an unrecognised phone | `Cache-Control: no-store` set; `autocomplete="off"` on `#index_no`; `roster-unregistered` and `roster-registered` datalists present with no student names in HTML |
+| O2 | Open `/s/<sid>?t=<valid>` on a recognised phone, or with a stale token / closed session | No `<datalist>` rendered in HTML |
+| O3 | Pick or enter an index number on `#view-auth` | `POST /api/lookup` shows `"<Name>, is this you?"` and enables submit; `403` on expired QR switches to expired-QR screen |
+| O4 | Register with a weak PIN (`123456`, `000000`, `111111`, `121212`, `654321`, `112233`, `000111`) | Rejected (400) without consuming per-`did` throttle; existing weak-PIN accounts can still log in |
+| O5 | Make 10 wrong `401`/`404` `/api/auth` attempts from one `did` across different index numbers | 11th attempt from that `did` returns `429`; a different `did` on the same IP is unaffected |
+| O6 | Manual real-phone datalist check (Android Chrome, Samsung Internet, iPhone Safari, Firefox on Android) | Typing e.g. `0045` filters or allows manual entry cleanly without autofill covering the list |
+
 ## 5. Known limits (not bugs)
 
 - A student can lend their phone and PIN to a friend in the room. Only the spot check covers this.

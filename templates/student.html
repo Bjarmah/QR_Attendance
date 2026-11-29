@@ -34,7 +34,16 @@
     </div>
     <form id="auth-form" autocomplete="on">
       <label for="index_no">Index number</label>
-      <input id="index_no" name="username" autocomplete="username" autocapitalize="characters" placeholder="e.g. PS/MCS/26/0001" required>
+      <input id="index_no" name="username" list="roster-unregistered" autocomplete="off" autocapitalize="characters" placeholder="e.g. PS/MCS/26/0001" required>
+      {% if not student_name %}
+      <datalist id="roster-unregistered">
+        {% for idx in unregistered %}<option value="{{ idx }}">{% endfor %}
+      </datalist>
+      <datalist id="roster-registered">
+        {% for idx in registered %}<option value="{{ idx }}">{% endfor %}
+      </datalist>
+      {% endif %}
+      <div id="name-confirm" class="msg ok" role="status" hidden></div>
       <label for="pin">6-digit PIN</label>
       <input id="pin" name="password" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required>
       <div id="confirm-box">
@@ -43,7 +52,7 @@
         <p class="muted" style="margin-top:.45rem">Choose a PIN you will remember and do not share it. Anyone with your PIN can sign in as you.</p>
       </div>
       <div id="auth-error" class="msg bad" role="alert" hidden></div>
-      <p style="margin-top:1rem;margin-bottom:0"><button type="submit" id="auth-submit" class="full">Register and sign in</button></p>
+      <p style="margin-top:1rem;margin-bottom:0"><button type="submit" id="auth-submit" class="full" disabled>Register and sign in</button></p>
     </form>
   </section>
 </main>

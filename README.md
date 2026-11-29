@@ -39,9 +39,10 @@ before starting a class.
    dashboard. A `.csv` with the same two columns also works. Header and example rows are skipped.
 2. **Start a class** on your phone: tap **Set venue here** while standing in the hall, then **Start class**.
 3. Project the live page from your laptop (open the **Ongoing class** card on the dashboard and click **Open live QR**, then **Show full screen for the projector** so the back row can scan). Students scan the QR; the 6-digit code under it is the fallback (they open `/j`).
-4. First time only, each student registers with their index number and a 6-digit PIN. Registration needs a live QR,
-   so it can only happen in class. After that, scanning alone signs them in. A forgotten or locked PIN is reset
-   from the dashboard (**Reset a student's PIN**); the student registers again at the next scan.
+4. First time only, each student picks or types their index number, confirms their name, and sets a
+   6-digit PIN (avoiding obvious sequences or repeats). Registration needs a live QR, so it can only
+   happen in class. After that, scanning alone signs them in. A forgotten or locked PIN is reset from
+   the dashboard (**Reset a student's PIN**); the student registers again at the next scan.
 5. Approve or reject anyone in **Waiting for your approval** (outside the radius, no GPS).
 6. Tap **Close sign-in and spot check** (the list is drawn once sign-in closes, so late arrivals are included). Call the five names and tap Present or Absent.
 7. **Download Excel** from the dashboard.
@@ -71,9 +72,9 @@ Flag points live at the top of `flags.py`; tune them after a few real classes.
 ## Tests
 
 ```bash
-pip install pytest && python -m pytest -q tests            # 42 fast checks, no browser needed
+pip install pytest && python -m pytest -q tests            # 44 fast checks, no browser needed
 pip install playwright && playwright install chromium
-python tests/run_browser_check.py                           # 51 checks in a real headless Chrome
+python tests/run_browser_check.py                           # 56 checks in a real headless Chrome
 ```
 
 See [EXPECTED_FLOW.md](EXPECTED_FLOW.md) for the full 95-case manual and automated verification spec (`A1`–`N5`).

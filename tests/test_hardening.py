@@ -59,7 +59,7 @@ def test_new_session_rejects_bad_numbers_politely(app, lecturer):
 def test_registration_needs_a_live_qr(app, klass):
     sid, secret = klass
     c = app.test_client()
-    body = {"mode": "register", "index_no": "PS/MCS/26/0001", "pin": "123456", "pin_confirm": "123456"}
+    body = {"mode": "register", "index_no": "PS/MCS/26/0001", "pin": "482913", "pin_confirm": "482913"}
     assert c.post("/api/auth", json=body).status_code == 403                       # no QR at all
     stale = tokens.token_for(secret, tokens._step(app.config["TOKEN_STEP"]) - 5)
     assert c.post("/api/auth", json=body | {"sid": sid, "t": stale}).status_code == 403
@@ -70,13 +70,13 @@ def test_registration_blocked_after_window_closes(app, klass, lecturer):
     sid, secret = klass
     lpost(lecturer, f"/lecturer/session/{sid}/close")
     r = app.test_client().post("/api/auth", json={"mode": "register", "index_no": "PS/MCS/26/0001",
-                               "pin": "123456", "pin_confirm": "123456", "sid": sid, "t": token(app, secret)})
+                               "pin": "482913", "pin_confirm": "482913", "sid": sid, "t": token(app, secret)})
     assert r.status_code == 403
 
 
 def test_pin_whitespace_is_forgiven(app, klass):
-    c = register(app, "PS/MCS/26/0001", pin=" 123456 ")
-    r = app.test_client().post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "123456\n"})
+    c = register(app, "PS/MCS/26/0001", pin=" 482913 ")
+    r = app.test_client().post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "482913\n"})
     assert r.json["ok"]
 
 
@@ -141,17 +141,17 @@ def test_approving_twice_or_unknown_is_harmless(app, klass, lecturer):
 
 def test_lecturer_can_reset_a_pin(app, klass, lecturer):
     sid, secret = klass
-    phone = register(app, "PS/MCS/26/0001", pin="111111")
+    phone = register(app, "PS/MCS/26/0001", pin="482913")
     assert signin(phone, app, sid, secret)["status"] == "present"
     r = lecturer.post("/lecturer/student/reset", data={"csrf": "tok", "index_no": "ps/mcs/26/0001"}, follow_redirects=True)
     assert b"can register again" in r.data
     assert signin(phone, app, sid, secret, did="x")["status"] in ("need_login", "already")  # old login is gone
     other = app.test_client()
-    r = other.post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "111111"})
+    r = other.post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "482913"})
     assert r.status_code == 409                                    # "not registered yet"
-    r = other.post("/api/auth", json=gate(app) | {"mode": "register", "index_no": "PS/MCS/26/0001", "pin": "222222", "pin_confirm": "222222"})
+    r = other.post("/api/auth", json=gate(app) | {"mode": "register", "index_no": "PS/MCS/26/0001", "pin": "739204", "pin_confirm": "739204"})
     assert r.json["ok"]
-    r = app.test_client().post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "111111"})
+    r = app.test_client().post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "482913"})
     assert r.status_code == 401                                    # the old PIN no longer works
 
 
@@ -160,7 +160,7 @@ def test_reset_clears_a_lockout_and_unknown_index_is_handled(app, klass, lecture
     for _ in range(5):
         app.test_client().post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "000000"})
     lecturer.post("/lecturer/student/reset", data={"csrf": "tok", "index_no": "PS/MCS/26/0001"})
-    r = app.test_client().post("/api/auth", json=gate(app) | {"mode": "register", "index_no": "PS/MCS/26/0001", "pin": "333333", "pin_confirm": "333333"})
+    r = app.test_client().post("/api/auth", json=gate(app) | {"mode": "register", "index_no": "PS/MCS/26/0001", "pin": "591824", "pin_confirm": "591824"})
     assert r.json["ok"]
     r = lecturer.post("/lecturer/student/reset", data={"csrf": "tok", "index_no": "NOPE"}, follow_redirects=True)
     assert b"No student with that index number" in r.data
@@ -199,7 +199,7 @@ def test_localhost_and_http_warnings_on_the_live_page(app, klass, lecturer):
 
 def test_cookie_flags(app, klass):
     c = app.test_client()
-    r = c.post("/api/auth", json=gate(app) | {"mode": "register", "index_no": "PS/MCS/26/0001", "pin": "123456", "pin_confirm": "123456"})
+    r = c.post("/api/auth", json=gate(app) | {"mode": "register", "index_no": "PS/MCS/26/0001", "pin": "482913", "pin_confirm": "482913"})
     cookie = r.headers["Set-Cookie"]
     assert "HttpOnly" in cookie and "SameSite=Lax" in cookie
 

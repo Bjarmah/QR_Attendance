@@ -67,6 +67,13 @@ CREATE TABLE IF NOT EXISTS spotchecks (
     checked_at REAL,
     UNIQUE (session_id, index_no)
 );
+
+CREATE TABLE IF NOT EXISTS throttle_events (
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    bucket TEXT NOT NULL,
+    at     REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_throttle_bucket ON throttle_events(bucket, at);
 """
 
 

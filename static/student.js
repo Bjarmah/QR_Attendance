@@ -167,32 +167,105 @@
   }
 
   /* ---- first-time registration / login on a new phone ---- */
+  var confirmedIndex = '';
+  function normIndex(v) { return String(v || '').replace(/\s+/g, '').toUpperCase(); }
+  function inActiveList(idx) {
+    var listId = $('index_no').getAttribute('list');
+    var dl = listId ? $(listId) : null;
+    if (!dl || !idx) return false;
+    for (var i = 0; i < dl.options.length; i++) {
+      if (normIndex(dl.options[i].value) === idx) return true;
+    }
+    return false;
+  }
+  function clearConfirm() {
+    confirmedIndex = '';
+    $('name-confirm').hidden = true;
+    $('name-confirm').textContent = '';
+    $('auth-submit').disabled = true;
+  }
+  async function lookupName() {
+    var raw = $('index_no').value;
+    var idx = normIndex(raw);
+    if (!idx) { clearConfirm(); return false; }
+    if (idx === confirmedIndex) { $('auth-submit').disabled = false; return true; }
+    clearConfirm();
+    $('auth-error').hidden = true;
+    try {
+      var resp = await fetch('/api/lookup', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sid: sid, t: token, index_no: raw, did: await deviceId() })
+      });
+      var data = await resp.json();
+      if (normIndex($('index_no').value) !== idx) return false;   // out-of-order guard
+      if (resp.status === 403) {
+        handle({ status: 'bad_token', message: data.message });
+        return false;
+      }
+      if (resp.ok && data.ok) {
+        confirmedIndex = idx;
+        $('name-confirm').textContent = data.name + ', is this you?';
+        $('name-confirm').hidden = false;
+        $('auth-error').hidden = true;
+        $('auth-submit').disabled = false;
+        return true;
+      }
+      $('auth-error').textContent = data.message || 'Could not verify index number.';
+      $('auth-error').hidden = false;
+    } catch (e) {
+      if (normIndex($('index_no').value) === idx) {
+        $('auth-error').textContent = 'No connection. Check your mobile data and try again.';
+        $('auth-error').hidden = false;
+      }
+    }
+    return false;
+  }
+
   function setMode(mode) {
     authMode = mode;
     $('tab-register').setAttribute('aria-selected', String(mode === 'register'));
     $('tab-login').setAttribute('aria-selected', String(mode === 'login'));
+    $('index_no').setAttribute('list', mode === 'register' ? 'roster-unregistered' : 'roster-registered');
     $('confirm-box').hidden = mode !== 'register';
     $('pin2').required = mode === 'register';
     $('pin').autocomplete = mode === 'register' ? 'new-password' : 'current-password';
     $('auth-submit').textContent = mode === 'register' ? 'Register and sign in' : 'Log in and sign in';
+    $('auth-submit').disabled = !confirmedIndex || normIndex($('index_no').value) !== confirmedIndex;
     $('auth-error').hidden = true;
   }
-  function showAuth() { setMode(authMode); $('auth-submit').disabled = false; show('view-auth'); }
+  function showAuth() { setMode(authMode); show('view-auth'); }
 
   $('tab-register').addEventListener('click', function () { setMode('register'); });
   $('tab-login').addEventListener('click', function () { setMode('login'); });
+  $('index_no').addEventListener('input', function () {
+    var idx = normIndex($('index_no').value);
+    if (idx !== confirmedIndex) clearConfirm();
+    if (inActiveList(idx)) lookupName();
+  });
+  $('index_no').addEventListener('change', function () {
+    var idx = normIndex($('index_no').value);
+    if (idx && idx !== confirmedIndex) lookupName();
+  });
+  $('index_no').addEventListener('blur', function () {
+    var idx = normIndex($('index_no').value);
+    if (idx && idx !== confirmedIndex) lookupName();
+  });
 
   $('auth-form').addEventListener('submit', async function (ev) {
     ev.preventDefault();
     var err = $('auth-error');
     err.hidden = true;
     var btn = $('auth-submit');
+    if (!confirmedIndex || normIndex($('index_no').value) !== confirmedIndex) {
+      if (!await lookupName()) return;
+    }
     btn.disabled = true;
     try {
       var resp = await fetch('/api/auth', {
         method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode: authMode, sid: sid, t: token, index_no: $('index_no').value,
-                               pin: $('pin').value, pin_confirm: $('pin2').value }) });
+                               pin: $('pin').value, pin_confirm: $('pin2').value, did: await deviceId() }) });
       var data = await resp.json();
       if (data.ok) { attempt({ reuseLocation: true }); return; }
       err.textContent = data.message || 'Could not sign you in.';
@@ -200,7 +273,7 @@
       err.textContent = 'No connection. Check your mobile data and try again.';
     }
     err.hidden = false;
-    btn.disabled = false;
+    btn.disabled = !confirmedIndex || normIndex($('index_no').value) !== confirmedIndex;
   });
 
   if (app.dataset.name) { attempt(); } else { showAuth(); }

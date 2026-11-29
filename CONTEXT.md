@@ -3,7 +3,7 @@
 ## 1. Repository & Hosting
 - **Upstream repo:** `https://github.com/Bjarmah/QR_Attendance.git`
 - **Original baseline:** `fa7b719 Redone`
-- **Current `main` (`origin/main`):** `a37fd41` (following `7a34200`, `edfae5b`, `dc7ea8e`)
+- **Current `main` (`origin/main`):** `5080967` + index picker feature (following `7a34200`, `edfae5b`, `dc7ea8e`, `a37fd41`, `62a332e`, `4a9236d`)
 - **Production host:** PythonAnywhere (`Bajex` / `https://bajex.pythonanywhere.com`) via WSGI (`/home/Bajex/qr-attendance`, note capital `B`):
   - Sets `SECRET_KEY`, `LECTURER_PASSWORD`, `BASE_URL` (`https://bajex.pythonanywhere.com`, no trailing slash), `TRUST_PROXY=1`, `COOKIE_SECURE=1` in `os.environ` **before** `from app import app as application`.
   - Dependencies installed into user site-packages (`/home/Bajex/.local/bin/python`) with no separate virtualenv (`VIRTUAL_ENV` blank on Web tab); repo tracks `origin/main` read-only via SSH deploy key (`github-qr`).
@@ -63,10 +63,23 @@
 - `static/favicon.svg`, `static/icon-180.png`, `templates/base.html`:
   - Added SVG tab icon (`#1e3a5f` rounded badge with white QR strokes matching `.topbar`) and `180×180` PNG `apple-touch-icon` linked in `base.html`.
 
+### Commit `5080967` — Lecturer login lockout, transaction rollbacks, and `.card` fix
+- `app.py`: Added lecturer login lockout (`__lecturer__` / `lecturer_fail` in `login_events`), wrapped `reset_pin()` and `spotcheck_result()` in `try / except / ROLLBACK`, and removed unused `hmac` / `sqlite3` imports.
+- `static/student.js`: Preserved `.card` class on `#view-result` (`'card status ' + kind`).
+- `geo.py`: Clamped `min(1.0, math.sqrt(a))` in `haversine_m()`.
+
+### Index Number Picker & Auth Hardening
+- `db.py`: Added `throttle_events` table + `idx_throttle_bucket` index.
+- `app.py`:
+  - `student_page()`: Renders split `<datalist id="roster-unregistered">` and `<datalist id="roster-registered">` (index numbers only, no names) **only** for unrecognised phones (`current_student() is None`), with `Cache-Control: no-store`.
+  - `POST /api/lookup`: QR-gated single-student name lookup (`20` req / `10 min` per `did`, `120` per IP backstop).
+  - `api_auth()`: Added `is_weak_pin()` check on `mode == "register"` only, and per-`did` throttle (`10` failed `401`/`404` attempts / `10 min` per `did`, `90` per IP backstop).
+- `templates/student.html` & `static/student.js`: Added `autocomplete="off"` on `#index_no`, tab-driven `list` switching, `"<Name>, is this you?"` confirmation step (with out-of-order guard and immediate `403` expired-QR handling), submit gating until confirmed, and `did` sent in `/api/auth` + `/api/lookup`.
+
 ## 4. Verification Status & Notes
-- **Automated (verified on `a37fd41`):**
-  - `python -m pytest tests/ -v`: **42 passed** (`test_flow.py`, `test_hardening.py`, `test_races.py`).
-  - `python tests/run_browser_check.py`: **51 passed, 0 failed** in headless Chromium (Windows).
+- **Automated (verified after index picker changes):**
+  - `python -m pytest -q tests`: **44 passed** (`test_flow.py`, `test_hardening.py`, `test_races.py`).
+  - `python tests/run_browser_check.py`: **56 passed, 0 failed** in headless Chromium (Windows).
 - **Live PythonAnywhere deployment (`https://bajex.pythonanywhere.com`):**
   - Pulled `origin/main` cleanly and confirmed working end-to-end by user (`"okay, it works now"`).
   - Note: upload `test_roster_50.csv` / `test_roster_50.xlsx` or the real class roster via `/lecturer` before starting a class (an empty `students` table returns `"not on the class roster"`).

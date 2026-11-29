@@ -41,6 +41,40 @@ def normalize_index(value):
     return re.sub(r"\s+", "", str(value or "")).upper()
 
 
+def is_weak_pin(pin):
+    """Return True if a 6-digit PIN is too predictable (repeated or sequential)."""
+    if len(set(pin)) == 1:
+        return True
+    if pin in "0123456789" or pin in "9876543210":
+        return True
+    if pin[:2] * 3 == pin or pin[:3] * 2 == pin:
+        return True
+    if pin[0] == pin[1] and pin[2] == pin[3] and pin[4] == pin[5]:
+        return True
+    if pin[:3].count(pin[0]) == 3 and pin[3:].count(pin[3]) == 3:
+        return True
+    return False
+
+
+def is_throttled(db, bucket, limit, window_s, now):
+    row = db.execute(
+        "SELECT COUNT(*) AS n FROM throttle_events WHERE bucket = ? AND at > ?",
+        (bucket, now - window_s)).fetchone()
+    return row["n"] >= limit
+
+
+def record_throttle(db, bucket, window_s, now):
+    db.execute("DELETE FROM throttle_events WHERE bucket = ? AND at <= ?", (bucket, now - window_s))
+    db.execute("INSERT INTO throttle_events (bucket, at) VALUES (?, ?)", (bucket, now))
+
+
+def record_auth_fail(db, did, ip, window_s, now):
+    if did:
+        record_throttle(db, f"auth_did:{did}", window_s, now)
+    if ip:
+        record_throttle(db, f"auth_ip:{ip}", window_s, now)
+
+
 def roster_cells(row):
     """Return (normalised index number, name) from a CSV or Excel row."""
     def cell(i):
@@ -232,8 +266,49 @@ def register_student_routes(app):
             return render_template("student_closed.html",
                                    message="This QR code has expired. Scan the code on the screen again.")
         student = current_student()
-        return render_template("student.html", s=s, token=token,
-                               student_name=student["name"] if student else "")
+        unregistered = registered = ()
+        if not student:
+            db = database.get_db()
+            unregistered = [r["index_no"] for r in db.execute(
+                "SELECT index_no FROM students WHERE pin_hash IS NULL ORDER BY index_no")]
+            registered = [r["index_no"] for r in db.execute(
+                "SELECT index_no FROM students WHERE pin_hash IS NOT NULL ORDER BY index_no")]
+        resp = make_response(render_template(
+            "student.html", s=s, token=token,
+            student_name=student["name"] if student else "",
+            unregistered=unregistered, registered=registered))
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.post("/api/lookup")
+    def api_lookup():
+        """QR-gated single-student name lookup for confirmation before PIN entry."""
+        if not request.is_json:
+            abort(415)
+        data = json_body()
+        db = database.get_db()
+        now = time.time()
+        gate = get_session(data.get("sid"))
+        if not gate or not window_open(gate, now) or not tokens.valid_token(
+                gate["secret"], str(data.get("t", "")), app.config["TOKEN_STEP"], now):
+            return jsonify(ok=False, message="This QR code has expired. "
+                                             "Scan the code on the screen again."), 403
+        did = str(data.get("did", "")).strip()[:64]
+        ip = client_ip()
+        window_s = app.config["LOCK_SECONDS"]
+        if (did and is_throttled(db, f"lookup_did:{did}", 20, window_s, now)) or (
+                ip and is_throttled(db, f"lookup_ip:{ip}", 120, window_s, now)):
+            return jsonify(ok=False, message="Too many lookups from this device. "
+                                             "Try again in a few minutes."), 429
+        if did:
+            record_throttle(db, f"lookup_did:{did}", window_s, now)
+        if ip:
+            record_throttle(db, f"lookup_ip:{ip}", window_s, now)
+        index_no = normalize_index(data.get("index_no"))
+        student = db.execute("SELECT name FROM students WHERE index_no = ?", (index_no,)).fetchone()
+        if not student:
+            return jsonify(ok=False, message="That index number is not on the class roster."), 404
+        return jsonify(ok=True, name=student["name"])
 
     @app.post("/api/auth")
     def api_auth():
@@ -244,8 +319,11 @@ def register_student_routes(app):
         mode = data.get("mode")
         index_no = normalize_index(data.get("index_no"))
         pin = str(data.get("pin", "")).strip()
+        did = str(data.get("did", "")).strip()[:64]
+        ip = client_ip()
         db = database.get_db()
         now = time.time()
+        window_s = app.config["LOCK_SECONDS"]
 
         # Registering or logging in needs a live QR, so it can only happen in class.
         gate = get_session(data.get("sid"))
@@ -254,8 +332,14 @@ def register_student_routes(app):
             return jsonify(ok=False, message="This QR code has expired. "
                                              "Scan the code on the screen again."), 403
 
+        if (did and is_throttled(db, f"auth_did:{did}", 10, window_s, now)) or (
+                ip and is_throttled(db, f"auth_ip:{ip}", 90, window_s, now)):
+            return jsonify(ok=False, message="Too many wrong attempts from this device. "
+                                             "Try again in 10 minutes."), 429
+
         student = db.execute("SELECT * FROM students WHERE index_no = ?", (index_no,)).fetchone()
         if not student:
+            record_auth_fail(db, did, ip, window_s, now)
             return jsonify(ok=False, message="That index number is not on the class roster."), 404
         if not PIN_RE.match(pin):
             return jsonify(ok=False, message="The PIN must be exactly 6 digits."), 400
@@ -268,6 +352,9 @@ def register_student_routes(app):
             if student["pin_hash"]:
                 return jsonify(ok=False, message="This index number is already registered. "
                                                  "Use \"I already registered\" and enter your PIN."), 409
+            if is_weak_pin(pin):
+                return jsonify(ok=False, message="Choose a less predictable 6-digit PIN "
+                                                 "(avoid repeated or sequential digits)."), 400
             if pin != str(data.get("pin_confirm", "")).strip():
                 return jsonify(ok=False, message="The two PINs do not match."), 400
             cur = db.execute(
@@ -292,6 +379,7 @@ def register_student_routes(app):
                 return jsonify(ok=False, message="Too many wrong PINs. "
                                "This index number is locked for 10 minutes."), 429
             if not check_password_hash(student["pin_hash"], pin):
+                record_auth_fail(db, did, ip, window_s, now)
                 fails = db.execute("SELECT failed_attempts FROM students WHERE index_no = ?",
                                    (index_no,)).fetchone()["failed_attempts"]
                 if fails >= app.config["MAX_PIN_TRIES"]:

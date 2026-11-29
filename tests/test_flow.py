@@ -70,7 +70,7 @@ def gate(app):
     return {"sid": row[0], "t": tokens.current_token(row[1], app.config["TOKEN_STEP"])}
 
 
-def register(app, idx, pin="123456"):
+def register(app, idx, pin="482913"):
     c = app.test_client()
     r = c.post("/api/auth", json=gate(app) | {"mode": "register", "index_no": idx, "pin": pin, "pin_confirm": pin})
     assert r.json["ok"], r.json
@@ -96,11 +96,11 @@ def test_register_then_auto_recognised(app, klass):
 
 def test_not_on_roster_and_pin_rules(app, klass):
     c = app.test_client()
-    r = c.post("/api/auth", json=gate(app) | {"mode": "register", "index_no": "XX/1", "pin": "123456", "pin_confirm": "123456"})
+    r = c.post("/api/auth", json=gate(app) | {"mode": "register", "index_no": "XX/1", "pin": "482913", "pin_confirm": "482913"})
     assert r.status_code == 404
     r = c.post("/api/auth", json=gate(app) | {"mode": "register", "index_no": "PS/MCS/26/0001", "pin": "12ab56", "pin_confirm": "12ab56"})
     assert r.status_code == 400
-    r = c.post("/api/auth", json=gate(app) | {"mode": "register", "index_no": "PS/MCS/26/0001", "pin": "123456", "pin_confirm": "654321"})
+    r = c.post("/api/auth", json=gate(app) | {"mode": "register", "index_no": "PS/MCS/26/0001", "pin": "482913", "pin_confirm": "918273"})
     assert r.status_code == 400
 
 
@@ -110,7 +110,7 @@ def test_pin_lockout(app, klass):
     codes = [other.post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "000000"}).status_code
              for _ in range(5)]
     assert codes == [401, 401, 401, 401, 429]
-    ok = other.post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "123456"})
+    ok = other.post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "482913"})
     assert ok.status_code == 429                               # locked even with the right PIN
 
 
@@ -159,7 +159,7 @@ def test_same_phone_for_two_students_is_flagged_both_ways(app, klass, lecturer):
     c = register(app, "PS/MCS/26/0005")
     assert signin(c, app, sid, secret, did="shared", fp="same")["status"] == "present"
     # same phone logs in as a friend (PIN known) and signs in again
-    r = c.post("/api/auth", json=gate(app) | {"mode": "register", "index_no": "PS/MCS/26/0006", "pin": "222222", "pin_confirm": "222222"})
+    r = c.post("/api/auth", json=gate(app) | {"mode": "register", "index_no": "PS/MCS/26/0006", "pin": "739204", "pin_confirm": "739204"})
     assert r.json["ok"]
     assert signin(c, app, sid, secret, did="shared", fp="same")["status"] == "present"
     with app.app_context():
@@ -173,7 +173,7 @@ def test_one_phone_per_account(app, klass):
     sid, secret = klass
     old = register(app, "PS/MCS/26/0001")
     new = app.test_client()
-    assert new.post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "123456"}).json["ok"]
+    assert new.post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "482913"}).json["ok"]
     assert signin(new, app, sid, secret)["status"] == "present"
     assert signin(old, app, sid, secret)["status"] == "need_login"   # old phone is logged out
 
@@ -187,7 +187,7 @@ def test_spotcheck_flagged_first_then_random_and_absent_clears_tick(app, klass, 
     bad = clients["PS/MCS/26/0001"]
     # students 1 and 2 share a phone; the rest sign in normally
     signin(bad, app, sid, secret, did="shared", fp="same")
-    bad.post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0002", "pin": "123456"})
+    bad.post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0002", "pin": "482913"})
     signin(bad, app, sid, secret, did="shared", fp="same")
     for n in range(3, 8):
         idx = f"PS/MCS/26/000{n}"
@@ -299,7 +299,7 @@ def test_roster_csv_with_template_header_and_reupload_keeps_pins(app, lecturer):
     register(app, "PS/MCS/26/0001")
     assert b"0 added, 2 updated" in send(csv_text).data
     c = app.test_client()
-    r = c.post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "123456"})
+    r = c.post("/api/auth", json=gate(app) | {"mode": "login", "index_no": "PS/MCS/26/0001", "pin": "482913"})
     assert r.json["ok"]                                             # PIN survived the re-upload
 
 
@@ -307,3 +307,75 @@ def test_bad_roster_file_is_handled(app, lecturer):
     r = lecturer.post("/lecturer/roster", follow_redirects=True, data={
         "csrf": "tok", "roster": (io.BytesIO(b"not really an excel file"), "broken.xlsx")})
     assert r.status_code == 200 and b"Could not read that file" in r.data
+
+
+def test_student_page_datalist_scoping_and_cache_header(app, klass, lecturer):
+    sid, secret = klass
+    anon = app.test_client()
+    r = anon.get(f"/s/{sid}?t={token(app, secret)}")
+    assert r.status_code == 200
+    assert r.headers.get("Cache-Control") == "no-store"
+    html = r.data.decode("utf-8")
+    assert 'autocomplete="off"' in html
+    assert "Ama Mensah" not in html and "Kofi Boateng" not in html
+    unreg_part = html.split('id="roster-unregistered"')[1].split("</datalist>")[0]
+    reg_part = html.split('id="roster-registered"')[1].split("</datalist>")[0]
+    assert unreg_part.count("<option ") == 7 and reg_part.count("<option ") == 0
+
+    c = register(app, "PS/MCS/26/0001")
+    # Recognised phone gets no datalist at all
+    r_rec = c.get(f"/s/{sid}?t={token(app, secret)}")
+    assert b"<datalist" not in r_rec.data
+
+    # Unrecognised phone now sees 6 unregistered and 1 registered
+    r2 = anon.get(f"/s/{sid}?t={token(app, secret)}")
+    html2 = r2.data.decode("utf-8")
+    assert html2.split('id="roster-unregistered"')[1].split("</datalist>")[0].count("<option ") == 6
+    reg_part2 = html2.split('id="roster-registered"')[1].split("</datalist>")[0]
+    assert reg_part2.count("<option ") == 1 and "PS/MCS/26/0001" in reg_part2
+
+    # Stale token or closed session returns no datalist
+    stale = tokens.token_for(secret, tokens._step(app.config["TOKEN_STEP"]) - 5)
+    assert b"<datalist" not in anon.get(f"/s/{sid}?t={stale}").data
+    lpost(lecturer, f"/lecturer/session/{sid}/close")
+    assert b"<datalist" not in anon.get(f"/s/{sid}?t={token(app, secret)}").data
+
+
+def test_lookup_weak_pins_and_per_did_throttle(app, klass):
+    sid, secret = klass
+    c = app.test_client()
+    # /api/lookup requires live QR token
+    assert c.post("/api/lookup", json={"sid": sid, "t": "bad", "index_no": "PS/MCS/26/0001", "did": "d1"}).status_code == 403
+    ok = c.post("/api/lookup", json={"sid": sid, "t": token(app, secret), "index_no": "ps/mcs/26/0001", "did": "d1"})
+    assert ok.status_code == 200 and ok.json == {"ok": True, "name": "Ama Mensah"}
+    assert c.post("/api/lookup", json={"sid": sid, "t": token(app, secret), "index_no": "XX/999", "did": "d1"}).status_code == 404
+
+    # Weak PINs rejected on register without consuming per-did throttle
+    for weak in ("123456", "000000", "111111", "121212", "654321", "112233", "000111"):
+        r = c.post("/api/auth", json=gate(app) | {
+            "mode": "register", "index_no": "PS/MCS/26/0001", "pin": weak, "pin_confirm": weak, "did": "d1"})
+        assert r.status_code == 400, weak
+
+    # Existing account with a weak PIN (seeded in DB) can still log in
+    from werkzeug.security import generate_password_hash
+    with app.app_context():
+        from db import get_db
+        get_db().execute("UPDATE students SET pin_hash = ? WHERE index_no = ?",
+                         (generate_password_hash("123456"), "PS/MCS/26/0002"))
+    assert c.post("/api/auth", json=gate(app) | {
+        "mode": "login", "index_no": "PS/MCS/26/0002", "pin": "123456", "did": "d-legit"}).status_code == 200
+
+    # Per-did throttle blocks after 10 wrong attempts across multiple index numbers, without blocking another did
+    for n in range(3, 8):
+        register(app, f"PS/MCS/26/000{n}")
+    for i in range(10):
+        idx = f"PS/MCS/26/000{(i % 5) + 3}"
+        r = c.post("/api/auth", json=gate(app) | {
+            "mode": "login", "index_no": idx, "pin": "999999", "did": "spray-phone"})
+        assert r.status_code == 401
+    blocked = c.post("/api/auth", json=gate(app) | {
+        "mode": "login", "index_no": "PS/MCS/26/0002", "pin": "123456", "did": "spray-phone"})
+    assert blocked.status_code == 429
+    other_phone = c.post("/api/auth", json=gate(app) | {
+        "mode": "login", "index_no": "PS/MCS/26/0002", "pin": "123456", "did": "other-phone"})
+    assert other_phone.status_code == 200
