@@ -91,9 +91,12 @@ def read_roster_rows(f):
     if (f.filename or "").lower().endswith((".xlsx", ".xlsm")):
         from openpyxl import load_workbook
         wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-        ws = wb["Roster"] if "Roster" in wb.sheetnames else wb.worksheets[0]
-        for row in ws.iter_rows(values_only=True):
-            yield row
+        try:
+            ws = wb["Roster"] if "Roster" in wb.sheetnames else wb.worksheets[0]
+            for row in ws.iter_rows(values_only=True):
+                yield row
+        finally:
+            wb.close()
     else:
         for row in csv.reader(io.StringIO(data.decode("utf-8-sig", errors="replace"))):
             yield row
@@ -290,10 +293,10 @@ def register_student_routes(app):
         now = time.time()
         gate = get_session(data.get("sid"))
         if not gate or not window_open(gate, now) or not tokens.valid_token(
-                gate["secret"], str(data.get("t", "")), app.config["TOKEN_STEP"], now):
+                gate["secret"], str(data.get("t") or ""), app.config["TOKEN_STEP"], now):
             return jsonify(ok=False, message="This QR code has expired. "
                                              "Scan the code on the screen again."), 403
-        did = str(data.get("did", "")).strip()[:64]
+        did = str(data.get("did") or "").strip()[:64]
         ip = client_ip()
         window_s = app.config["LOCK_SECONDS"]
         if (did and is_throttled(db, f"lookup_did:{did}", 20, window_s, now)) or (
@@ -318,8 +321,8 @@ def register_student_routes(app):
         data = json_body()
         mode = data.get("mode")
         index_no = normalize_index(data.get("index_no"))
-        pin = str(data.get("pin", "")).strip()
-        did = str(data.get("did", "")).strip()[:64]
+        pin = str(data.get("pin") or "").strip()
+        did = str(data.get("did") or "").strip()[:64]
         ip = client_ip()
         db = database.get_db()
         now = time.time()
@@ -328,7 +331,7 @@ def register_student_routes(app):
         # Registering or logging in needs a live QR, so it can only happen in class.
         gate = get_session(data.get("sid"))
         if not gate or not window_open(gate, now) or not tokens.valid_token(
-                gate["secret"], str(data.get("t", "")), app.config["TOKEN_STEP"], now):
+                gate["secret"], str(data.get("t") or ""), app.config["TOKEN_STEP"], now):
             return jsonify(ok=False, message="This QR code has expired. "
                                              "Scan the code on the screen again."), 403
 
@@ -355,7 +358,7 @@ def register_student_routes(app):
             if is_weak_pin(pin):
                 return jsonify(ok=False, message="Choose a less predictable 6-digit PIN "
                                                  "(avoid repeated or sequential digits)."), 400
-            if pin != str(data.get("pin_confirm", "")).strip():
+            if pin != str(data.get("pin_confirm") or "").strip():
                 return jsonify(ok=False, message="The two PINs do not match."), 400
             cur = db.execute(
                 "UPDATE students SET pin_hash = ?, registered_at = ?, failed_attempts = 0 "
@@ -426,7 +429,7 @@ def register_student_routes(app):
             return jsonify(status="error", message="This class link is not valid."), 404
         if not window_open(s, now):
             return jsonify(status="closed", message="Sign-in has closed for this class.")
-        if not tokens.valid_token(s["secret"], str(data.get("t", "")), app.config["TOKEN_STEP"], now):
+        if not tokens.valid_token(s["secret"], str(data.get("t") or ""), app.config["TOKEN_STEP"], now):
             return jsonify(status="bad_token",
                            message="This QR code has expired. Scan the code on the screen again.")
 
@@ -445,8 +448,8 @@ def register_student_routes(app):
                            message="Your lecturer has reviewed your entry for this class. "
                                    "Please speak to them.")
 
-        device_id = str(data.get("did", ""))[:64]
-        fingerprint_raw = str(data.get("fp", ""))[:128]
+        device_id = str(data.get("did") or "")[:64]
+        fingerprint_raw = str(data.get("fp") or "")[:128]
         fingerprint = sha256(f"{fingerprint_raw}|{client_ip()}") if fingerprint_raw else ""
         approval = bool(data.get("request_approval"))
 
@@ -561,8 +564,11 @@ def register_lecturer_routes(app):
                 session.clear()
                 session["lecturer"] = True
                 nxt = request.args.get("next", "")
-                return redirect(nxt if nxt.startswith("/lecturer") else url_for("dashboard"))
+                safe_next = nxt.startswith("/lecturer") and nxt != "/lecturer/logout"
+                return redirect(nxt if safe_next else url_for("dashboard"))
             else:
+                db.execute("DELETE FROM login_events WHERE index_no = '__lecturer__' "
+                           "AND kind = 'lecturer_fail' AND at <= ?", (cutoff,))
                 db.execute("INSERT INTO login_events (index_no, at, kind, ip) "
                            "VALUES ('__lecturer__', ?, 'lecturer_fail', ?)", (now, client_ip()))
                 error = "Wrong password."

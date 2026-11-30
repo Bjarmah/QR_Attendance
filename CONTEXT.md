@@ -3,7 +3,7 @@
 ## 1. Repository & Hosting
 - **Upstream repo:** `https://github.com/Bjarmah/QR_Attendance.git`
 - **Original baseline:** `fa7b719 Redone`
-- **Current `main` (`origin/main`):** `5080967` + index picker feature (following `7a34200`, `edfae5b`, `dc7ea8e`, `a37fd41`, `62a332e`, `4a9236d`)
+- **Current `main` (`origin/main`):** `33aea63` + capability tests & bug-review fixes (following `7a34200`, `edfae5b`, `dc7ea8e`, `a37fd41`, `62a332e`, `4a9236d`, `5080967`)
 - **Production host:** PythonAnywhere (`Bajex` / `https://bajex.pythonanywhere.com`) via WSGI (`/home/Bajex/qr-attendance`, note capital `B`):
   - Sets `SECRET_KEY`, `LECTURER_PASSWORD`, `BASE_URL` (`https://bajex.pythonanywhere.com`, no trailing slash), `TRUST_PROXY=1`, `COOKIE_SECURE=1` in `os.environ` **before** `from app import app as application`.
   - Dependencies installed into user site-packages (`/home/Bajex/.local/bin/python`) with no separate virtualenv (`VIRTUAL_ENV` blank on Web tab); repo tracks `origin/main` read-only via SSH deploy key (`github-qr`).
@@ -68,7 +68,7 @@
 - `static/student.js`: Preserved `.card` class on `#view-result` (`'card status ' + kind`).
 - `geo.py`: Clamped `min(1.0, math.sqrt(a))` in `haversine_m()`.
 
-### Index Number Picker & Auth Hardening
+### Commit `33aea63` — Index Number Picker & Auth Hardening
 - `db.py`: Added `throttle_events` table + `idx_throttle_bucket` index.
 - `app.py`:
   - `student_page()`: Renders split `<datalist id="roster-unregistered">` and `<datalist id="roster-registered">` (index numbers only, no names) **only** for unrecognised phones (`current_student() is None`), with `Cache-Control: no-store`.
@@ -76,10 +76,15 @@
   - `api_auth()`: Added `is_weak_pin()` check on `mode == "register"` only, and per-`did` throttle (`10` failed `401`/`404` attempts / `10 min` per `did`, `90` per IP backstop).
 - `templates/student.html` & `static/student.js`: Added `autocomplete="off"` on `#index_no`, tab-driven `list` switching, `"<Name>, is this you?"` confirmation step (with out-of-order guard and immediate `403` expired-QR handling), submit gating until confirmed, and `did` sent in `/api/auth` + `/api/lookup`.
 
+### Capability Tests & Bug-Review Fixes
+- `static/student.js`: Coalesced concurrent/back-to-back `/api/lookup` triggers (`change` + `blur`) via in-flight `lookingUpIndex` / `lookingUpPromise`, and routed `403` responses on `#auth-form` submit through `handle({ status: 'bad_token', ... })`.
+- `app.py`: Normalized JSON `null` values before string conversion on `did`/`fp`/`t`/`pin`/`pin_confirm` (preventing `"None"` throttle/device-ID collisions), skipped `next=/lecturer/logout` redirect (avoids 405), pruned expired `lecturer_fail` rows on failed lecturer login, and closed `openpyxl` workbook handles in `try ... finally` in `read_roster_rows()`.
+- `tests/test_capabilities.py` & `tests/run_browser_check.py`: Added 6 capability pytest tests (lecturer lockout, lookup/IP throttles + `null` `did`, geo antipodal/accuracy allowance, pending retry promotion + rejection lock, `/j` spaces + pattern report, `purge` CLI) and 4 browser checks (`/j` join, single lookup on `change`+`blur`, edit clears confirm, weak PIN UI rejection).
+
 ## 4. Verification Status & Notes
-- **Automated (verified after index picker changes):**
-  - `python -m pytest -q tests`: **44 passed** (`test_flow.py`, `test_hardening.py`, `test_races.py`).
-  - `python tests/run_browser_check.py`: **56 passed, 0 failed** in headless Chromium (Windows).
+- **Automated:**
+  - `python -m pytest -q tests`: **50 passed** (`test_flow.py`, `test_hardening.py`, `test_races.py`, `test_capabilities.py`).
+  - `python tests/run_browser_check.py`: **60 passed, 0 failed** in headless Chromium (Windows).
 - **Live PythonAnywhere deployment (`https://bajex.pythonanywhere.com`):**
   - Pulled `origin/main` cleanly and confirmed working end-to-end by user (`"okay, it works now"`).
   - Note: upload `test_roster_50.csv` / `test_roster_50.xlsx` or the real class roster via `/lecturer` before starting a class (an empty `students` table returns `"not on the class roster"`).

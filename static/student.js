@@ -167,7 +167,7 @@
   }
 
   /* ---- first-time registration / login on a new phone ---- */
-  var confirmedIndex = '';
+  var confirmedIndex = '', lookingUpIndex = '', lookingUpPromise = null;
   function normIndex(v) { return String(v || '').replace(/\s+/g, '').toUpperCase(); }
   function inActiveList(idx) {
     var listId = $('index_no').getAttribute('list');
@@ -184,42 +184,53 @@
     $('name-confirm').textContent = '';
     $('auth-submit').disabled = true;
   }
-  async function lookupName() {
+  function lookupName() {
     var raw = $('index_no').value;
     var idx = normIndex(raw);
-    if (!idx) { clearConfirm(); return false; }
-    if (idx === confirmedIndex) { $('auth-submit').disabled = false; return true; }
+    if (!idx) { clearConfirm(); return Promise.resolve(false); }
+    if (idx === confirmedIndex) { $('auth-submit').disabled = false; return Promise.resolve(true); }
+    if (idx === lookingUpIndex && lookingUpPromise) return lookingUpPromise;
     clearConfirm();
     $('auth-error').hidden = true;
-    try {
-      var resp = await fetch('/api/lookup', {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sid: sid, t: token, index_no: raw, did: await deviceId() })
-      });
-      var data = await resp.json();
-      if (normIndex($('index_no').value) !== idx) return false;   // out-of-order guard
-      if (resp.status === 403) {
-        handle({ status: 'bad_token', message: data.message });
-        return false;
-      }
-      if (resp.ok && data.ok) {
-        confirmedIndex = idx;
-        $('name-confirm').textContent = data.name + ', is this you?';
-        $('name-confirm').hidden = false;
-        $('auth-error').hidden = true;
-        $('auth-submit').disabled = false;
-        return true;
-      }
-      $('auth-error').textContent = data.message || 'Could not verify index number.';
-      $('auth-error').hidden = false;
-    } catch (e) {
-      if (normIndex($('index_no').value) === idx) {
-        $('auth-error').textContent = 'No connection. Check your mobile data and try again.';
+    lookingUpIndex = idx;
+    var req = (async function () {
+      try {
+        var resp = await fetch('/api/lookup', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sid: sid, t: token, index_no: raw, did: await deviceId() })
+        });
+        var data = await resp.json();
+        if (normIndex($('index_no').value) !== idx) return false;   // out-of-order guard
+        if (resp.status === 403) {
+          handle({ status: 'bad_token', message: data.message });
+          return false;
+        }
+        if (resp.ok && data.ok) {
+          confirmedIndex = idx;
+          $('name-confirm').textContent = data.name + ', is this you?';
+          $('name-confirm').hidden = false;
+          $('auth-error').hidden = true;
+          $('auth-submit').disabled = false;
+          return true;
+        }
+        $('auth-error').textContent = data.message || 'Could not verify index number.';
         $('auth-error').hidden = false;
+      } catch (e) {
+        if (normIndex($('index_no').value) === idx) {
+          $('auth-error').textContent = 'No connection. Check your mobile data and try again.';
+          $('auth-error').hidden = false;
+        }
+      } finally {
+        if (lookingUpPromise === req) {
+          lookingUpIndex = '';
+          lookingUpPromise = null;
+        }
       }
-    }
-    return false;
+      return false;
+    })();
+    lookingUpPromise = req;
+    return req;
   }
 
   function setMode(mode) {
@@ -267,6 +278,7 @@
         body: JSON.stringify({ mode: authMode, sid: sid, t: token, index_no: $('index_no').value,
                                pin: $('pin').value, pin_confirm: $('pin2').value, did: await deviceId() }) });
       var data = await resp.json();
+      if (resp.status === 403) { handle({ status: 'bad_token', message: data.message }); return; }
       if (data.ok) { attempt({ reuseLocation: true }); return; }
       err.textContent = data.message || 'Could not sign you in.';
     } catch (e) {

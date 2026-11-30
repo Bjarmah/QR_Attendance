@@ -72,9 +72,9 @@ Flag points live at the top of `flags.py`; tune them after a few real classes.
 ## Tests
 
 ```bash
-pip install pytest && python -m pytest -q tests            # 44 fast checks, no browser needed
+pip install pytest && python -m pytest -q tests            # 50 fast checks, no browser needed
 pip install playwright && playwright install chromium
-python tests/run_browser_check.py                           # 56 checks in a real headless Chrome
+python tests/run_browser_check.py                           # 60 checks in a real headless Chrome
 ```
 
 See [EXPECTED_FLOW.md](EXPECTED_FLOW.md) for the full 95-case manual and automated verification spec (`A1`–`N5`).

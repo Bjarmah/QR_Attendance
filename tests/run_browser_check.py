@@ -236,6 +236,32 @@ try:
             p5.wait_for_function("!document.getElementById('auth-submit').disabled")
         check("fifth wrong PIN locks the account", "locked" in p5.inner_text("#auth-error").lower(), p5.inner_text("#auth-error"))
 
+        # ---------------- UI edge cases: edit index clears confirm, weak PIN rejected, /j code join
+        print("UI edge cases & join by code")
+        c6, p6 = new_phone()
+        code_text = lec.inner_text("#code").replace(" ", "")
+        p6.goto(f"{BASE}/j")
+        p6.fill("input[name='code']", code_text)
+        p6.click("button[type='submit']")
+        p6.wait_for_selector("#view-auth:not([hidden])")
+        check("join by 6-digit code opens the live student page", f"/s/{sid}" in p6.url)
+        lookup_hits = []
+        p6.on("request", lambda req: lookup_hits.append(req.url) if req.url.endswith("/api/lookup") else None)
+        p6.fill("#index_no", "NO/SUCH/999")
+        p6.focus("#pin")   # fires change + blur back-to-back on the same index
+        p6.wait_for_function("!document.getElementById('auth-error').hidden")
+        check("change + blur fires only one /api/lookup request", len(lookup_hits) == 1, f"hits={len(lookup_hits)}")
+        p6.fill("#index_no", "PS/MCS/26/0005")
+        p6.wait_for_function("!document.getElementById('name-confirm').hidden")
+        p6.fill("#index_no", "PS/MCS/26/000")
+        check("editing index clears name confirmation and disables submit",
+              p6.is_hidden("#name-confirm") and p6.is_disabled("#auth-submit"))
+        p6.fill("#index_no", "PS/MCS/26/0005")
+        p6.wait_for_function("!document.getElementById('name-confirm').hidden")
+        p6.fill("#pin", "123456"); p6.fill("#pin2", "123456"); p6.click("#auth-submit")
+        p6.wait_for_function("!document.getElementById('auth-error').hidden")
+        check("weak PIN is rejected in the browser UI", "predictable" in p6.inner_text("#auth-error").lower(), p6.inner_text("#auth-error"))
+
         # ---------------- spot check, close, export
         print("Close, spot check, export")
         lec.click("text=Close sign-in and spot check")
